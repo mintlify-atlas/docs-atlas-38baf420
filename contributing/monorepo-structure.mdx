@@ -1,0 +1,215 @@
+---
+title: 'Compass monorepo structure and package organization'
+description: 'Learn how Compass packages are organized across the npm workspaces monorepo, including plugins, shared libraries, and configuration packages.'
+keywords: ['monorepo', 'npm workspaces', 'lerna', 'packages', 'plugins', 'contributing']
+---
+
+The Compass repository is a monorepo that houses the Electron application, every first-party plugin, and all shared tooling under one roof. This page explains how the repository is structured, what belongs in each package category, and which npm scripts you will use most often as a contributor.
+
+## Workspace tooling
+
+The monorepo is powered by **npm workspaces** (declared in the root `package.json`) together with **Lerna** for cross-package task running. The root `lerna.json` lists two workspace globs:
+
+```json
+{
+  "packages": ["packages/*", "configs/*", "scripts"],
+  "version": "independent"
+}
+```
+
+Each package is versioned independently. The `scripts` directory is itself a workspace entry and contains internal build helpers.
+
+## Package categories
+
+Packages fall into four categories depending on their role.
+
+<AccordionGroup>
+  <Accordion title="Main application — packages/compass">
+    The `mongodb-compass` package at `packages/compass` is the Electron application entry point. It wires together every plugin and ships the final distributable. All packaging, auto-update, and Electron-specific code lives here.
+
+    | Detail | Value |
+    | --- | --- |
+    | npm package name | `mongodb-compass` |
+    | Directory | `packages/compass` |
+    | Role | Electron app shell, packaging, and release |
+  </Accordion>
+
+  <Accordion title="Compass plugins">
+    Plugins are self-contained feature packages that render into one or more UI slots in the application. Each plugin owns its own Redux store, React components, and tests.
+
+    | Package | Description |
+    | --- | --- |
+    | `@mongodb-js/compass-aggregations` | Aggregation pipeline builder |
+    | `@mongodb-js/compass-app-stores` | External stores for Compass |
+    | `@mongodb-js/compass-collection` | Collection tab container |
+    | `@mongodb-js/compass-crud` | CRUD operations UI |
+    | `@mongodb-js/compass-databases-collections` | Database and collection list |
+    | `@mongodb-js/compass-explain-plan` | Query explain plan viewer |
+    | `@mongodb-js/compass-export-to-language` | Export queries/aggregations to code |
+    | `@mongodb-js/compass-field-store` | Tracks available fields per collection |
+    | `@mongodb-js/compass-find-in-page` | In-page search (cmd-f) |
+    | `@mongodb-js/compass-import-export` | Import and export documents |
+    | `@mongodb-js/compass-indexes` | Index management |
+    | `@mongodb-js/compass-query-bar` | Query bar component |
+    | `@mongodb-js/compass-saved-aggregations-queries` | Saved queries and aggregations |
+    | `@mongodb-js/compass-schema` | Schema analysis tab |
+    | `@mongodb-js/compass-schema-validation` | JSON schema validation |
+    | `@mongodb-js/compass-serverstats` | Real-time server stats |
+    | `@mongodb-js/compass-shell` | Embedded MongoDB Shell |
+    | `@mongodb-js/compass-sidebar` | Navigation sidebar |
+  </Accordion>
+
+  <Accordion title="Shared libraries and build tools">
+    These packages export reusable React components, services, models, and utilities consumed by multiple plugins.
+
+    | Package | Description |
+    | --- | --- |
+    | `@mongodb-js/compass-app-registry` | Event bus and plugin registry |
+    | `@mongodb-js/compass-components` | Shared React component library |
+    | `@mongodb-js/compass-connections` | Connection management UI and logic |
+    | `@mongodb-js/compass-editor` | CodeMirror-based editor component |
+    | `@mongodb-js/compass-generative-ai` | Generative AI features |
+    | `@mongodb-js/compass-logging` | Shared logging helpers |
+    | `@mongodb-js/compass-telemetry` | Telemetry utilities |
+    | `@mongodb-js/compass-web` | Browser-environment build of Compass |
+    | `@mongodb-js/compass-workspaces` | Workspace and namespace state management |
+    | `@mongodb-js/connection-form` | Connection form UI |
+    | `@mongodb-js/connection-storage` | Persistent connection storage |
+    | `mongodb-data-service` | Abstraction layer over the MongoDB Node.js driver |
+    | `hadron-document` | BSON document model |
+    | `hadron-ipc` | Simplified IPC for Electron |
+    | `bson-transpilers` | Source-to-source BSON compilers |
+  </Accordion>
+
+  <Accordion title="Shared configuration — configs/*">
+    Configuration packages in the `configs/` directory export shareable tool configs. They are referenced by every other package in the repo.
+
+    | Package | Description |
+    | --- | --- |
+    | `@mongodb-js/eslint-config-compass` | Shared ESLint configuration |
+    | `@mongodb-js/eslint-plugin-compass` | Custom ESLint rules for the monorepo |
+    | `@mongodb-js/mocha-config-compass` | Shared Mocha configuration |
+    | `@mongodb-js/prettier-config-compass` | Shared Prettier configuration |
+    | `@mongodb-js/testing-library-compass` | Compass unit testing utilities |
+    | `@mongodb-js/tsconfig-compass` | Shared TypeScript configuration |
+    | `@mongodb-js/webpack-config-compass` | Shared Webpack configuration |
+  </Accordion>
+</AccordionGroup>
+
+## Common npm scripts
+
+All scripts below are run from the **repository root** unless otherwise noted.
+
+<Tabs>
+  <Tab title="Setup">
+    Install all dependencies and run the `bootstrap` script in every package:
+
+    ```bash
+    npm run bootstrap
+    ```
+
+    For CI environments (uses `npm ci` instead of `npm install`):
+
+    ```bash
+    npm run bootstrap-ci
+    ```
+  </Tab>
+
+  <Tab title="Running Compass">
+    Start the Electron application in development mode:
+
+    ```bash
+    npm start
+    ```
+
+    Start the browser-based build of Compass:
+
+    ```bash
+    npm run start-web
+    ```
+  </Tab>
+
+  <Tab title="Compiling">
+    Compile only the packages that have changed since `origin/HEAD`:
+
+    ```bash
+    npm run compile-changed
+    ```
+  </Tab>
+
+  <Tab title="Testing">
+    Run tests across all packages (serially):
+
+    ```bash
+    npm test
+    ```
+
+    Run tests only in changed packages:
+
+    ```bash
+    npm run test-changed
+    ```
+
+    Target a specific workspace directly:
+
+    ```bash
+    npm run test --workspace packages/compass-aggregations
+    ```
+
+    Run a specific test file within a package:
+
+    ```bash
+    npm test -w @mongodb-js/compass-aggregations src/components/pipeline-toolbar.spec.tsx
+    ```
+  </Tab>
+
+  <Tab title="Packaging">
+    Build the production Compass installer:
+
+    ```bash
+    npm run package-compass
+    ```
+  </Tab>
+</Tabs>
+
+## Creating a new package
+
+The monorepo ships a scaffold script that generates a new workspace with the correct package name, directory structure, and shared config references.
+
+<Steps>
+  <Step title="Run the create-workspace script">
+    Pass the short name of the package you want to create. The script handles the `@mongodb-js/` scope prefix automatically:
+
+    ```bash
+    npm run create-workspace compass-my-feature
+    ```
+  </Step>
+
+  <Step title="Review the generated files">
+    The script creates `packages/compass-my-feature/` with a `package.json`, `tsconfig.json`, and a `src/index.ts` stub. Extend these as needed.
+  </Step>
+
+  <Step title="Add the package to docs.json navigation">
+    If your package exports a user-facing plugin, add its documentation page to the `contributing` group in `docs.json` so it appears in the sidebar.
+  </Step>
+</Steps>
+
+<Note>
+  New packages created with `create-workspace` automatically inherit the shared ESLint, TypeScript, and Webpack configurations via the `configs/` packages. You do not need to copy configuration files manually.
+</Note>
+
+## Workspace targeting
+
+Lerna's `--workspace` flag and npm's `-w` shorthand both let you scope commands to a single package without navigating into its directory.
+
+```bash
+# Run lint in a single package
+npm run check --workspace packages/compass-indexes
+
+# Run tests with a filter pattern
+npm test -w @mongodb-js/compass-crud -- --grep="insert document"
+```
+
+<Tip>
+  Use `npm run where -- --name compass-aggregations` (via the `monorepo-where` tool) to quickly look up which directory a given package lives in.
+</Tip>

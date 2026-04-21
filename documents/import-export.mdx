@@ -1,0 +1,107 @@
+---
+title: "Import and export collection data in Compass"
+description: "Step-by-step guide to importing JSON or CSV files into a collection and exporting query results or full collections to JSON or CSV from MongoDB Compass."
+keywords: ["import", "export", "JSON", "CSV", "collection", "compass", "data"]
+---
+
+MongoDB Compass lets you move data into and out of collections without leaving the GUI. You can import documents from a JSON or CSV file directly into any collection, and export the results of a query—or an entire collection—to a JSON or CSV file. This page covers both workflows in detail, including format requirements and field-selection options.
+
+<Note>
+Import and export are enabled by default. If the **Add Data** and **Export Data** buttons are not visible in the Documents tab toolbar, check that the `enableImportExport` preference is turned on in **Compass settings**.
+</Note>
+
+<Tabs>
+  <Tab title="Import">
+    ## Import data into a collection
+
+    Compass supports importing data from two file formats:
+
+    - **JSON** — either a JSON array (`[{...}, {...}]`) or newline-delimited JSON (one document per line, also called NDJSON)
+    - **CSV** — a comma-separated values file with a header row
+
+    <Note>
+    If you import a JSON file, it must be either a valid JSON array or newline-delimited JSON (one document object per line with no trailing comma). A JSON object at the top level (`{...}`) is not a valid import format — wrap it in an array or ensure there is exactly one document per line.
+    </Note>
+
+    <Steps>
+      <Step title="Open the import dialog">
+        In the **Documents** tab, click **Add Data** in the toolbar and select **Import JSON or CSV file**. Your operating system's file picker opens automatically.
+      </Step>
+      <Step title="Select your file">
+        Choose a `.json`, `.jsonl`, or `.csv` file. Compass reads the first few kilobytes of the file to detect the format and pre-populate the import options.
+      </Step>
+      <Step title="Configure import options">
+        **For JSON files**, no additional configuration is required beyond confirming the detected file type.
+
+        **For CSV files**, Compass displays the following options:
+
+        | Option | Description |
+        |---|---|
+        | **Delimiter** | The character separating fields. Defaults to `,`. Other common values: `\t` (tab), `;` (semicolon). |
+        | **Stop on errors** | When enabled, the import halts on the first document that fails to write. When disabled, errors are collected and reported at the end while valid documents continue to import. |
+        | **Ignore empty strings** | When enabled, CSV fields that are empty strings are omitted from the resulting document rather than written as `""`. |
+      </Step>
+      <Step title="Specify fields and types (CSV only)">
+        For CSV imports, Compass analyzes the file and displays a preview table showing each column header alongside a sample of values. For each column you can:
+
+        - **Toggle inclusion** — uncheck a column to exclude it from the import entirely.
+        - **Set the BSON type** — use the dropdown to cast the column values to a specific type such as `String`, `Int32`, `Double`, `Boolean`, `Date`, or `ObjectId`.
+
+        Choosing the correct BSON type is important for fields you plan to query or index. For example, if a column contains numeric strings like `"42"`, set the type to `Int32` or `Double` to store them as numbers rather than strings.
+      </Step>
+      <Step title="Start the import">
+        Click **Import**. A progress indicator appears showing bytes processed, documents processed, and documents written. When the import finishes, the Documents tab refreshes automatically to show the newly imported data.
+
+        If any documents fail to write (for example, due to a duplicate `_id`), Compass lists the errors in a summary at the bottom of the modal.
+      </Step>
+    </Steps>
+
+    ### File size considerations
+
+    Compass imports documents in batches using `bulkWrite()`. Very large files (hundreds of megabytes or more) will take longer to process, and the progress indicator may pause briefly while batches are being committed. For extremely large datasets, consider using `mongoimport` from the MongoDB Database Tools instead, which is optimized for high-throughput bulk inserts.
+  </Tab>
+  <Tab title="Export">
+    ## Export data from a collection
+
+    Compass can export either the documents matching your current query filter or all documents in the collection. The output can be JSON or CSV.
+
+    <Steps>
+      <Step title="Optionally apply a filter">
+        Before opening the export dialog, you can set a filter in the Documents tab query bar to limit which documents are exported. Leave the filter empty (`{}`) to export all documents.
+      </Step>
+      <Step title="Open the export dialog">
+        Click **Export Data** in the Documents tab toolbar. Choose one of two options from the dropdown:
+
+        - **Export query results** — exports only the documents matching the current filter (and any projection, sort, skip, or limit you have set).
+        - **Export the full collection** — ignores any active filter and exports every document in the collection.
+      </Step>
+      <Step title="Choose which fields to export">
+        The export dialog shows the MQL query that will be used (if exporting query results). You can then select one of two field options:
+
+        - **Export all fields** — includes every field present in any document in the result set.
+        - **Select fields to export** — advances to a field-selection screen where Compass samples the collection and lists all field names. Check or uncheck fields to include or exclude them from the output.
+      </Step>
+      <Step title="Select the output format">
+        Choose **JSON** or **CSV** as the export format.
+
+        **JSON options:**
+
+        | Format | Description |
+        |---|---|
+        | Default JSON | Standard MongoDB Extended JSON. Preserves all BSON types using type wrappers such as `{"$oid": "..."}` and `{"$date": "..."}`. Recommended for backups or re-importing into MongoDB. |
+        | Relaxed JSON | Omits type wrappers for common types (numbers and dates render as plain values). Easier to read by other tools but loses some type fidelity. |
+
+        <Warning>
+        Exporting to CSV may lose BSON type information. Arrays and embedded documents are serialized as strings. CSV export is suitable for sharing data with spreadsheet tools but is not recommended as a backup format.
+        </Warning>
+      </Step>
+      <Step title="Choose a save location and export">
+        Click **Export…**. Your operating system's save dialog opens with a suggested filename of `<collection>.<json|csv>`. Choose a location and click **Select**. Compass writes the file and shows a toast notification when the export is complete.
+      </Step>
+    </Steps>
+
+    ### Exporting aggregation results
+
+    You can also export the output of an aggregation pipeline. After building a pipeline in the **Aggregations** tab, open the pipeline output options menu and select **Export to file**. The export dialog opens with the aggregation pre-filled as the source instead of a query filter.
+  </Tab>
+</Tabs>

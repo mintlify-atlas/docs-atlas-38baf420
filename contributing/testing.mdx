@@ -1,0 +1,188 @@
+---
+title: 'Write and run tests for Compass packages'
+description: 'Run, filter, and write tests across the Compass monorepo using the project conventions for integration testing with React Testing Library and Redux.'
+keywords: ['testing', 'mocha', 'jest', 'react testing library', 'integration test', 'compass testing library', 'npm test', 'test-ci']
+---
+
+Compass packages use [Mocha](https://mochajs.org/) and [@mongodb-js/testing-library-compass](https://github.com/mongodb-js/compass/tree/main/configs/testing-library-compass) — a set of helpers built on top of [React Testing Library](https://testing-library.com/) that handle the Redux store and plugin wiring automatically. This page explains how to run tests locally, filter to a specific test, and write tests that follow the project conventions.
+
+## Running tests
+
+<Steps>
+  <Step title="Run all tests in a package">
+    From the monorepo root, target a package using the `--workspace` flag or Lerna's `--scope`:
+
+    <Tabs>
+      <Tab title="npm workspace">
+        ```bash
+        npm run test --workspace packages/compass-aggregations
+        ```
+      </Tab>
+      <Tab title="lerna scope">
+        ```bash
+        lerna run test --scope @mongodb-js/compass-aggregations
+        ```
+      </Tab>
+    </Tabs>
+
+    You can also run from inside the package directory directly:
+
+    ```bash
+    cd packages/compass-aggregations
+    npm test
+    ```
+  </Step>
+
+  <Step title="Run a single test file">
+    Pass the file path as an argument after the `npm test` command:
+
+    ```bash
+    # From inside the package directory
+    npm test src/stores/store.spec.ts
+
+    # Or from the monorepo root
+    npm test -w @mongodb-js/compass-aggregations src/stores/store.spec.ts
+    ```
+  </Step>
+
+  <Step title="Filter tests by name">
+    Use `--grep` with an equals sign to run only tests whose `describe` or `it` label matches a pattern:
+
+    ```bash
+    npm test -- --grep="pipeline builder"
+    ```
+
+    <Note>
+      Always use `--grep="pattern"` with an equals sign. Using `--grep "pattern"` with a space is not supported and will not filter correctly.
+    </Note>
+  </Step>
+</Steps>
+
+## CI test commands
+
+In continuous integration, the following scripts are available:
+
+| Script | Description |
+|---|---|
+| `npm run test-ci` | Run all package tests suitable for a Node.js environment |
+| `npm run test-ci-electron` | Run tests that require the Electron runtime |
+| `npm run test-changed` | Run tests in all packages changed since `origin/HEAD` and their dependants |
+
+## Electron-specific tests
+
+Some tests exercise the Electron main process or the renderer process directly:
+
+```bash
+# Run main process tests
+npm run test-main
+
+# Run renderer process tests
+npm run test-renderer
+```
+
+## Testing philosophy
+
+The guiding principle for tests in this codebase is: **tests should resemble the way the software is used, not the way it is implemented**. This comes from the [Redux testing guide](https://redux.js.org/usage/writing-tests#guiding-principles) and the [Testing Library guiding principles](https://testing-library.com/docs/guiding-principles/).
+
+In practice this means:
+
+- **Prefer integration tests** that render a full React + Redux component tree over unit tests of individual reducers, selectors, or action creators.
+- **Do not assert on Redux internals** such as store state shape, selector return values, or which hooks are called. Focus on what the user sees and can interact with.
+- **Avoid testing implementation details.** Reducers, selectors, and action creators are often already covered implicitly by integration tests.
+
+```tsx
+// ❌ Asserting on Redux store internals
+render(<ItemList />);
+userEvent.click(screen.getByText(/buy milk/i));
+expect(store.getState().items.selectedId).toBe('1');
+
+// ✅ Asserting on what the user sees
+render(<ItemList />);
+userEvent.click(screen.getByText(/buy milk/i));
+expect(screen.getByRole('heading')).toHaveTextContent(/buy milk/i);
+```
+
+## Using @mongodb-js/testing-library-compass
+
+The `@mongodb-js/testing-library-compass` package re-exports React Testing Library's `render`, `screen`, `waitFor`, and other helpers, and adds wiring for the app registry and Redux provider. Import from this package rather than directly from `@testing-library/react` in plugin tests.
+
+```tsx
+import {
+  render,
+  screen,
+  waitFor,
+  cleanup,
+} from '@mongodb-js/testing-library-compass';
+```
+
+### Rendering with mock services
+
+When testing a plugin component, use `withMockServices` to inject fake service implementations. Pass `disableChildPluginRendering: true` to skip rendering nested plugins and avoid needing to supply their service dependencies:
+
+```tsx
+import { render, screen } from '@mongodb-js/testing-library-compass';
+import sinon from 'sinon';
+import { MyPlugin } from '../index';
+
+const MockPlugin = MyPlugin.withMockServices(
+  {
+    dataService: sinon.stub(),
+  },
+  { disableChildPluginRendering: true }
+);
+
+describe('MyPlugin', function () {
+  it('renders the initial empty state', async function () {
+    render(<MockPlugin namespace="db.collection" />);
+    expect(screen.getByText(/no documents/i)).to.exist;
+  });
+});
+```
+
+## React and Redux rules to keep in mind while testing
+
+<AccordionGroup>
+  <Accordion title="Use connect, not Redux hooks">
+    Components inside feature module boundaries must use `connect` rather than `useSelector` or `useDispatch`. This keeps components presentational and makes them easier to test in isolation by passing props directly.
+
+    ```typescript
+    // ✅ Correct
+    import { connect } from 'react-redux';
+
+    const MyComponent = ({ data }: { data: string }) => <div>{data}</div>;
+
+    export default connect((state: RootState) => ({
+      data: state.something,
+    }))(MyComponent);
+    ```
+  </Accordion>
+
+  <Accordion title="Avoid inline non-primitive props">
+    Defining objects or arrays inline in render—either in JSX or inside `connect`—breaks memoization. Create them outside the render function or use `useMemo`:
+
+    ```tsx
+    // ❌ Creates new array on every render
+    export default connect((state) => ({
+      activeItems: state.items.filter((item) => item.isActive),
+    }))(MyComponent);
+
+    // ✅ Derive in the component with useMemo
+    const MyComponent = ({ items }) => {
+      const activeItems = useMemo(
+        () => items.filter((item) => item.isActive),
+        [items]
+      );
+    };
+
+    export default connect((state) => ({
+      items: state.items,
+    }))(MyComponent);
+    ```
+  </Accordion>
+
+  <Accordion title="When to reach for Redux vs local state">
+    Not all state belongs in Redux. Put state in Redux when multiple components need it, when you need time-travel debugging, or when you want to cache it. Use `useState` or `useReducer` for UI-only state that nothing else cares about.
+
+    See the [Redux organizing state FAQ](https://redux.js.org/faq/organizing-state#do-i-have-to-put-all-my-state-into-redux-should-i-ever-use-reacts-usestate-or-usereducer) for more detail.
+  </Accordion>
+</AccordionGroup>

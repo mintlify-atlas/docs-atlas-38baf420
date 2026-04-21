@@ -1,0 +1,318 @@
+---
+title: 'Cross-plugin communication with AppRegistry'
+description: 'How AppRegistry acts as the Compass event bus and plugin registry, covering global and local scopes, emitting events, and writing plugins and services.'
+keywords: ['app-registry', 'event bus', 'plugins', 'services', 'registerCompassPlugin', 'contributing']
+---
+
+`@mongodb-js/compass-app-registry` (`packages/compass-app-registry`) provides the infrastructure that ties Compass plugins together. It serves two purposes: a **plugin registry** that tracks active plugin instances and their stores, and an **event bus** that lets plugins communicate across boundaries without importing each other directly. This page explains the two registry scopes, how to emit and listen for events, how to write a plugin, and how to expose a service.
+
+## Global vs. local app registry
+
+Compass uses two levels of registry scope:
+
+<Tabs>
+  <Tab title="Global registry">
+    The **global app registry** is a per-browser-window singleton. It is created once and lives for the lifetime of the application window. Plugins use it to communicate events that cross collection tab boundaries — for example, triggering a namespace change from the sidebar.
+
+    ```typescript
+    import { globalAppRegistry } from '@mongodb-js/compass-app-registry';
+
+    // The globalAppRegistry singleton is frozen to prevent accidental mutation
+    globalAppRegistry.emit('select-namespace', { namespace: 'mydb.orders' });
+    ```
+
+    You rarely access `globalAppRegistry` directly in plugin code. Instead, retrieve it via the `useGlobalAppRegistry` hook or the `globalAppRegistry` key injected into your `activate` function.
+  </Tab>
+
+  <Tab title="Local registry">
+    A **local app registry** is scoped to a single collection tab. It is created when the `<AppRegistryProvider>` component mounts and destroyed when that provider unmounts (unless you pass `deactivateOnUnmount={false}`).
+
+    The local registry is what controls the **lifetime** of a plugin's state. When the local registry is deactivated, every plugin registered within it has its `deactivate` callback called, removing event listeners and cleaning up Redux stores.
+
+    Plugins that only need to communicate within the same tab should use the local registry.
+  </Tab>
+</Tabs>
+
+### Setting up providers
+
+Wrap your application (or a tab) with `AppRegistryProvider` to make both registries available in the React tree:
+
+```tsx
+import {
+  AppRegistryProvider,
+  GlobalAppRegistryProvider,
+} from '@mongodb-js/compass-app-registry';
+
+function App() {
+  return (
+    <GlobalAppRegistryProvider>
+      <AppRegistryProvider>
+        {/* All plugins rendered here have access to both registries */}
+        <MyPlugin />
+      </AppRegistryProvider>
+    </GlobalAppRegistryProvider>
+  );
+}
+```
+
+## Emitting and listening for events
+
+`AppRegistry` is backed by an [`eventemitter3`](https://github.com/primus/eventemitter3) instance and exposes a familiar event emitter API.
+
+### Emitting an event
+
+```typescript
+appRegistry.emit('refresh-data');
+appRegistry.emit('select-namespace', { namespace: 'mydb.orders' });
+```
+
+### Listening for an event
+
+```typescript
+appRegistry.on('refresh-data', () => {
+  store.dispatch(refreshDocuments());
+});
+
+appRegistry.on('select-namespace', ({ namespace }) => {
+  store.dispatch(setActiveNamespace(namespace));
+});
+
+// Listen only once
+appRegistry.once('open-create-view', (options) => {
+  store.dispatch(openCreateViewModal(options));
+});
+```
+
+### Removing a listener
+
+```typescript
+const handler = () => store.dispatch(refreshDocuments());
+appRegistry.on('refresh-data', handler);
+
+// Later, during cleanup
+appRegistry.removeListener('refresh-data', handler);
+```
+
+<Warning>
+  The event bus is untyped. If you are adding new inter-plugin communication, consider using a typed React context API instead. The README recommends avoiding the event channel for new code when alternatives exist.
+</Warning>
+
+## Common events
+
+The following events are used across Compass plugins. Use these names when wiring up existing functionality rather than inventing new ones.
+
+| Event name | Where emitted | Description |
+| --- | --- | --- |
+| `refresh-data` | Query bar, shell | Refreshes documents in the active collection view |
+| `select-namespace` | Sidebar | Navigates to a different database or collection |
+| `open-aggregation-export-to-language` | Aggregation plugin | Opens the export-to-language modal for a pipeline |
+| `open-create-view` | Aggregation plugin | Opens the create view modal with the current pipeline |
+| `create-collection` | Sidebar, databases view | Opens the create collection modal |
+
+## Writing a plugin
+
+A Compass plugin is a named unit that pairs a React component with an `activate` function. The `activate` function runs once before the first render and returns a Redux (or Reflux) store plus a `deactivate` cleanup function.
+
+<Steps>
+  <Step title="Define your component and store">
+    Write a standard React component and a `configureStore` function that accepts any services your plugin needs:
+
+    ```typescript
+    // my-plugin-store.ts
+    import { createStore, applyMiddleware } from 'redux';
+    import type { DataService } from 'mongodb-data-service';
+
+    export function configureStore({ dataService }: { dataService: DataService }) {
+      return createStore(rootReducer, applyMiddleware(thunkMiddleware.withExtraArgument({ dataService })));
+    }
+    ```
+  </Step>
+
+  <Step title="Register with registerCompassPlugin">
+    Call `registerCompassPlugin` with your component, an `activate` function, and any service locators your plugin depends on:
+
+    ```typescript
+    import { registerCompassPlugin } from '@mongodb-js/compass-app-registry';
+    import { dataServiceLocator } from 'mongodb-data-service/provider';
+
+    const MyFeaturePlugin = registerCompassPlugin(
+      {
+        name: 'MyFeature',
+        component: MyFeatureComponent,
+        activate(initialProps, { globalAppRegistry, localAppRegistry, dataService }, helpers) {
+          const store = configureStore({ dataService });
+
+          // helpers.on automatically removes the listener when the plugin deactivates
+          helpers.on(localAppRegistry, 'refresh-data', () => {
+            store.dispatch(fetchDocuments());
+          });
+
+          helpers.on(globalAppRegistry, 'select-namespace', ({ namespace }) => {
+            store.dispatch(setNamespace(namespace));
+          });
+
+          return {
+            store,
+            deactivate: helpers.cleanup,
+          };
+        },
+      },
+      { dataService: dataServiceLocator }
+    );
+    ```
+  </Step>
+
+  <Step title="Render the plugin">
+    Render the component returned by `registerCompassPlugin` anywhere inside an `<AppRegistryProvider>`. The store is set up automatically on first render:
+
+    ```tsx
+    function CollectionTab() {
+      return (
+        <AppRegistryProvider>
+          <MyFeaturePlugin />
+        </AppRegistryProvider>
+      );
+    }
+    ```
+  </Step>
+</Steps>
+
+### The activate helpers
+
+The third argument to `activate` is an `ActivateHelpers` object that simplifies cleanup:
+
+| Helper | Description |
+| --- | --- |
+| `helpers.on(emitter, event, fn)` | Subscribes to an event and registers automatic removal on deactivate |
+| `helpers.addCleanup(fn)` | Adds an arbitrary cleanup function to be called on deactivate |
+| `helpers.cleanup()` | Calls all registered cleanup functions — use this as your `deactivate` return value |
+| `helpers.signal` | An `AbortSignal` that is aborted when the plugin deactivates; pass it to async operations to cancel them |
+
+```typescript
+activate(props, services, { on, addCleanup, cleanup, signal }) {
+  const store = configureStore(services);
+
+  on(services.localAppRegistry, 'refresh-data', () => {
+    store.dispatch(refresh());
+  });
+
+  addCleanup(() => {
+    // any additional teardown
+  });
+
+  return { store, deactivate: cleanup };
+}
+```
+
+## Writing a service
+
+Services are the mechanism for dependency injection in Compass. A service is any value that a plugin needs at activation time — a `DataService` instance, a logger, a telemetry client, and so on.
+
+<Steps>
+  <Step title="Create a React context and provider">
+    ```typescript
+    import { createContext, useContext } from 'react';
+    import { createServiceLocator } from '@mongodb-js/compass-app-registry';
+
+    const MyServiceContext = createContext<MyService | null>(null);
+
+    function useMyServiceContext(): MyService {
+      const service = useContext(MyServiceContext);
+      if (!service) throw new Error('MyService not provided');
+      return service;
+    }
+
+    export const MyServiceProvider = MyServiceContext.Provider;
+    ```
+  </Step>
+
+  <Step title="Export a service locator">
+    Wrap your context hook with `createServiceLocator` to mark it as safe for use in the plugin activation lifecycle:
+
+    ```typescript
+    export const myServiceLocator = createServiceLocator(
+      useMyServiceContext,
+      'myServiceLocator'
+    );
+    ```
+  </Step>
+
+  <Step title="Provide the service in the app tree">
+    Wrap your plugin or app tree with the provider:
+
+    ```tsx
+    <MyServiceProvider value={myServiceInstance}>
+      <MyFeaturePlugin />
+    </MyServiceProvider>
+    ```
+  </Step>
+
+  <Step title="Consume the service in the plugin">
+    Pass the locator to `registerCompassPlugin` and destructure it from `services` inside `activate`:
+
+    ```typescript
+    const MyFeaturePlugin = registerCompassPlugin(
+      {
+        name: 'MyFeature',
+        component: MyFeatureComponent,
+        activate(props, { myService }) {
+          myService.doSomething();
+          return { store: configureStore({ myService }), deactivate: () => {} };
+        },
+      },
+      { myService: myServiceLocator }
+    );
+    ```
+  </Step>
+</Steps>
+
+<Note>
+  Service locators can only be called during the plugin activation lifecycle. Calling one outside of `activate` (for example directly in a React render function) throws an error. If your provider component needs to call a locator, wrap it with `createServiceProvider()`.
+</Note>
+
+## Testing plugins
+
+`registerCompassPlugin` attaches a `withMockServices` static method to every plugin component. Use it in tests to replace real service locators with stubs:
+
+```tsx
+import { render, screen } from '@mongodb-js/testing-library-compass';
+import sinon from 'sinon';
+
+const PluginWithMocks = MyFeaturePlugin.withMockServices(
+  {
+    dataService: sinon.stub(),
+  },
+  { disableChildPluginRendering: true }
+);
+
+render(<PluginWithMocks />);
+expect(screen.getByRole('button', { name: /refresh/i })).toBeInTheDocument();
+```
+
+`disableChildPluginRendering: true` prevents nested plugins from activating, so you only need to provide services for the plugin under test.
+
+## Reading the current registry in a component
+
+Use the React hooks exported from the package to access either registry inside a component:
+
+```typescript
+import {
+  useGlobalAppRegistry,
+  useLocalAppRegistry,
+} from '@mongodb-js/compass-app-registry';
+
+function MyComponent() {
+  const globalAppRegistry = useGlobalAppRegistry();
+  const localAppRegistry = useLocalAppRegistry();
+
+  const handleClick = () => {
+    globalAppRegistry.emit('select-namespace', { namespace: 'mydb.orders' });
+  };
+
+  return <button onClick={handleClick}>Navigate</button>;
+}
+```
+
+<Tip>
+  Prefer dispatching actions to your plugin's Redux store over calling `appRegistry.emit` directly inside React components. Keeping side effects in the store makes the application easier to test and reason about.
+</Tip>

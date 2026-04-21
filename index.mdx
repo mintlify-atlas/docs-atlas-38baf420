@@ -1,97 +1,65 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "MongoDB Compass: The GUI for MongoDB"
+description: "MongoDB Compass is the official GUI for MongoDB. Visually explore your data, run queries, build aggregation pipelines, manage indexes, and more."
 ---
 
-## Setting up
+MongoDB Compass is the official graphical interface for MongoDB, giving you a visual way to interact with your data without writing shell commands. Whether you're exploring a new dataset, debugging a slow query, or designing a validation schema, Compass puts the full power of MongoDB in a point-and-click interface.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Install Compass" icon="download" href="/installation">
+    Download and install MongoDB Compass on macOS, Windows, or Linux.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Connect to MongoDB" icon="plug" href="/connect">
+    Connect to a local instance, replica set, Atlas cluster, or any MongoDB deployment.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Work with Documents" icon="file-lines" href="/documents/crud">
+    Insert, edit, delete, and filter documents using the visual document editor.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Build Aggregation Pipelines" icon="sitemap" href="/aggregations/pipeline-builder">
+    Construct and preview multi-stage aggregation pipelines with live results.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What you can do with Compass
 
-Everything you need to create world-class documentation.
+<CardGroup cols={2}>
+  <Card title="Analyze Schema" icon="magnifying-glass-chart" href="/schema/analysis">
+    Automatically sample and visualize field types, distributions, and null rates.
+  </Card>
+  <Card title="Manage Indexes" icon="list-check" href="/indexes/manage">
+    Create, drop, and inspect indexes. View query explain plans to optimize performance.
+  </Card>
+  <Card title="Import & Export Data" icon="arrows-left-right" href="/documents/import-export">
+    Import JSON or CSV files and export query results or entire collections.
+  </Card>
+  <Card title="AI-Powered Queries" icon="wand-magic-sparkles" href="/ai-assistant">
+    Use natural language to generate queries and aggregations with the Compass AI assistant.
+  </Card>
+  <Card title="Schema Validation" icon="shield-check" href="/schema-validation">
+    Define and enforce JSON Schema rules to validate documents on insert and update.
+  </Card>
+  <Card title="Embedded Shell" icon="terminal" href="/shell">
+    Run mongosh commands directly inside Compass without switching windows.
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Get started in minutes
 
-## Need inspiration?
+<Steps>
+  <Step title="Download Compass">
+    Visit the [installation page](/installation) and download the right build for your operating system.
+  </Step>
+  <Step title="Connect to your database">
+    Paste a connection string or use the visual form to connect to any MongoDB instance — local, Atlas, or self-hosted.
+  </Step>
+  <Step title="Explore your data">
+    Browse databases and collections in the sidebar, then open any collection to view, filter, and edit documents.
+  </Step>
+  <Step title="Build your first pipeline">
+    Open the **Aggregations** tab and use the pipeline builder to compose stages visually, with live result previews at each step.
+  </Step>
+</Steps>
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Tip>
+  Compass also runs in the browser via [compass-web](https://github.com/mongodb-js/compass/tree/main/packages/compass-web), which embeds the same UI inside MongoDB Atlas.
+</Tip>

@@ -1,0 +1,101 @@
+---
+title: "Visualize your MongoDB data model with diagrams"
+description: "Use the Compass Data Modeling workspace to generate entity-relationship diagrams from your collections, showing fields, types, and relationships at a glance."
+keywords: ["data modeling", "ER diagram", "entity relationship", "schema diagram", "collection diagram", "data model visualization"]
+---
+
+The **Data Modeling** workspace in Compass automatically generates entity-relationship style diagrams from the collections in your MongoDB database. Each diagram shows the fields and BSON types in a collection, and lets you draw relationships between collections to document how your data is connected. This page explains how to create, edit, and export diagrams.
+
+## What the diagram shows
+
+Each collection in a diagram is represented as a card containing:
+
+- The collection name
+- Each field name and its inferred BSON type
+- Nested fields, shown as expandable sub-rows
+
+You can also add relationship lines between fields in different collections to document references or embedded relationships. These relationships are stored in Compass and do not affect the database.
+
+<Note>
+  Field names and types are inferred from a random sample of documents, using the same analysis method as the **Schema** tab. The sample size is approximately 1,000 documents per collection. Rare fields that do not appear in the sample may not be shown.
+</Note>
+
+## Open the Data Modeling workspace
+
+<Steps>
+  <Step title="Connect to your deployment">
+    Connect to a MongoDB instance or Atlas cluster in the Compass sidebar.
+  </Step>
+  <Step title="Open Data Modeling">
+    Click **Data Modeling** in the left sidebar or open the **View** menu and select **Data Modeling**. Compass displays the saved diagrams list.
+  </Step>
+  <Step title="Create a new diagram">
+    Click **New diagram** to open the diagram wizard.
+  </Step>
+</Steps>
+
+## Create a diagram
+
+<Steps>
+  <Step title="Select a database">
+    In the **New diagram** wizard, select the database whose collections you want to model.
+  </Step>
+  <Step title="Select collections">
+    Choose the collections to include in the diagram. You can select all collections or a subset. Compass fetches the collection list from the server.
+  </Step>
+  <Step title="Configure diagram settings">
+    Optionally name your diagram and adjust analysis settings. Click **Generate diagram** to begin analysis.
+  </Step>
+  <Step title="Wait for analysis to complete">
+    Compass samples each selected collection and builds the diagram. A progress indicator shows which collections are being analyzed. Large databases with many collections may take a few seconds.
+  </Step>
+  <Step title="Explore the diagram">
+    After analysis, the diagram appears in the editor. Drag collection cards to reposition them. Click a card to select it and view details in the side panel.
+  </Step>
+</Steps>
+
+## Edit a diagram
+
+### Add and remove collections
+
+Use the toolbar at the top of the diagram editor to add collections that were not included when the diagram was first created, or to remove collections you no longer need.
+
+### Add relationships
+
+To draw a relationship between two fields:
+
+<Steps>
+  <Step title="Select a field">
+    Click a field in a collection card to select it.
+  </Step>
+  <Step title="Draw the relationship">
+    Click the relationship tool in the toolbar, then click the target field in another collection card. A line appears connecting the two fields.
+  </Step>
+  <Step title="Configure the relationship">
+    In the side panel, set the relationship type (for example, one-to-one or one-to-many) and add a label.
+  </Step>
+</Steps>
+
+### Edit fields
+
+You can add, rename, or remove fields directly in the diagram card without changing the database. This is useful for documenting expected schema changes or modeling a target state.
+
+<Warning>
+  Edits made in the Data Modeling workspace are stored in Compass only. They do not modify your MongoDB collection schema, indexes, or documents.
+</Warning>
+
+## Export a diagram
+
+To share a diagram outside Compass, click the **Export** button in the diagram editor toolbar. Compass can export the diagram as a PNG image or as a JSON data model file. The JSON file can be imported back into Compass to restore the diagram.
+
+## Manage saved diagrams
+
+The saved diagrams list on the Data Modeling landing page shows all diagrams you have created. From this list you can:
+
+- Open a diagram by clicking its name
+- Delete a diagram using the action menu
+- Import a previously exported JSON diagram using the **Import diagram** button
+
+<Tip>
+  If you modify your collections and want to refresh a diagram with the latest schema, open the diagram and use the **Re-analyze collections** option in the toolbar. This re-runs the sampling process for the selected collections while preserving your layout and relationship lines.
+</Tip>

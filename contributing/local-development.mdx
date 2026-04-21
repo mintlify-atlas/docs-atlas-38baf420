@@ -1,0 +1,180 @@
+---
+title: 'Set up the Compass development environment'
+description: 'Install dependencies, run Compass locally in Electron or the browser, rebuild native modules, package distribution builds, and configure VSCode.'
+keywords: ['local development', 'bootstrap', 'npm run start', 'webpack', 'electron', 'native modules', 'package compass']
+---
+
+This page walks you through installing the Compass monorepo, running the application locally, working with native modules, and building a packaged distribution. The repository is powered by [npm workspaces](https://docs.npmjs.com/cli/v7/using-npm/workspaces) and [Lerna](https://github.com/lerna/lerna#readme), so most commands run from the repository root and target the right packages automatically.
+
+## Setup
+
+<Steps>
+  <Step title="Check prerequisites">
+    Ensure you have Node.js `^22` and npm `^10` installed:
+
+    ```bash
+    node --version
+    npm --version
+    ```
+  </Step>
+
+  <Step title="Clone your fork">
+    ```bash
+    git clone https://github.com/<your-username>/compass.git
+    cd compass
+    ```
+  </Step>
+
+  <Step title="Bootstrap the monorepo">
+    Install all dependencies and compile every package in the correct order:
+
+    ```bash
+    npm run bootstrap
+    ```
+
+    This may take several minutes on a fresh clone. It installs npm dependencies and runs the initial TypeScript compilation across all workspaces.
+  </Step>
+
+  <Step title="Start the application">
+    Launch the Compass Electron application in development mode:
+
+    ```bash
+    npm run start
+    ```
+
+    Webpack watches for file changes and rebuilds automatically. In most cases you need to refresh the window (`Cmd+R` / `Ctrl+R`) to pick up changes. Some React component changes support hot reload.
+
+    To run the web version instead:
+
+    ```bash
+    npm run start-web
+    ```
+  </Step>
+</Steps>
+
+## Enabling Chrome DevTools
+
+Chrome DevTools are disabled by default in development builds. To enable them:
+
+1. Click **Settings** under **MongoDB Compass Dev Local** in the top menu bar (or press `Cmd+,`).
+2. Click **Enable DevTools**, then **Save**.
+3. A **Toggle DevTools** item appears in the **View** menu. Click it, or press `Option+Cmd+I`, to open the panel.
+
+<Note>
+  The React Developer Tools extension is pre-installed in local development builds. After opening DevTools, reload the DevTools window (`Cmd+R`) to see the **⚛ Components** and **⚛ Profiler** tabs.
+</Note>
+
+## Running scripts in a specific workspace
+
+To run npm scripts scoped to a single package, use either the `--workspace` flag or Lerna's `--scope` flag:
+
+<Tabs>
+  <Tab title="npm workspace">
+    ```bash
+    npm run test --workspace packages/compass-aggregations
+    ```
+  </Tab>
+  <Tab title="lerna scope">
+    ```bash
+    lerna run test --scope @mongodb-js/compass-aggregations
+    ```
+  </Tab>
+</Tabs>
+
+A few convenience scripts operate on all packages changed since `origin/HEAD`:
+
+| Script | Description |
+|---|---|
+| `npm run compile-changed` | Compile changed plugins and their dependants |
+| `npm run test-changed` | Run tests in changed packages and their dependants |
+| `npm run check-changed` | Run ESLint and depcheck on changed packages |
+
+## Native module rebuild
+
+Compass uses native Node.js modules. When you switch between running the Electron app and running tests in Node.js, the native modules need to be recompiled for the correct runtime.
+
+<Note>
+  Because npm workspaces hoists shared dependencies to the monorepo root, all packages share the same native module binaries. If you start Compass (which compiles for Electron) and then run package tests (which run in Node.js), you will see errors like:
+
+  ```
+  Error: Module did not self-register: '/path/to/native/module.node'.
+  ```
+
+  or
+
+  ```
+  Error: The module '/path/to/native/module.node' was compiled against a different
+  Node.js version using NODE_MODULE_VERSION $XYZ.
+  ```
+
+  Rebuild for the target runtime to resolve this.
+</Note>
+
+<Tabs>
+  <Tab title="Rebuild for Electron">
+    ```bash
+    npm run electron-rebuild
+    ```
+  </Tab>
+  <Tab title="Rebuild for Node.js">
+    ```bash
+    npm run node-rebuild
+    ```
+  </Tab>
+</Tabs>
+
+## Building a distribution package
+
+Use the `package-compass` script to produce a packaged application. You must provide the `HADRON_DISTRIBUTION` environment variable:
+
+```bash
+HADRON_DISTRIBUTION=compass npm run package-compass
+```
+
+The three available distribution types are:
+
+| Value | Description |
+|---|---|
+| `compass` | Standard build with all functionality |
+| `compass-readonly` | Build that does not allow any modifications to server data |
+| `compass-isolated` | Build that does not establish any connections except to the database |
+
+To see verbose output during the build:
+
+```bash
+DEBUG=hadron* npm run package-compass
+```
+
+To skip creating an installer and speed up the build:
+
+```bash
+HADRON_SKIP_INSTALLER=true npm run package-compass
+```
+
+<Note>
+  On macOS you may occasionally see `hdiutil: couldn't unmount "diskn" - Resource busy` errors when building an installer. Set `HADRON_SKIP_INSTALLER=true` to work around this while it is under investigation.
+</Note>
+
+## VSCode setup
+
+The repository ships with workspace-level settings and recommends these extensions:
+
+- **[Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode)** — formats code according to the repository style. Set `prettier.requireConfig` to `true` in your workspace settings so that only packages with a Prettier config are formatted.
+- **[ESLint](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint)** — highlights issues using the shared `@mongodb-js/eslint-config-compass` configuration.
+- **[ANTLR4 grammar support](https://marketplace.visualstudio.com/items?itemName=mike-lischke.vscode-antlr4)** — helpful when working on the `bson-transpilers` package, which uses `.g` and `.g4` ANTLR grammar files.
+
+## Managing dependencies
+
+To add, remove, or update a dependency in a specific workspace, pass the `--workspace` flag to the usual `npm install` command:
+
+```bash
+npm install --save react-aria \
+  --workspace @mongodb-js/compass-aggregations \
+  --workspace @mongodb-js/compass-query-bar
+```
+
+To update a dependency across every package that declares it, use the `where` helper:
+
+```bash
+npm run where "devDependencies['webpack']" -- install --save-dev webpack@latest
+```

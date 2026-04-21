@@ -1,0 +1,98 @@
+---
+title: "Query your MongoDB data with AI in Compass"
+description: "Use the Compass AI assistant to generate MQL queries and aggregation pipelines from natural language prompts, without writing code by hand."
+keywords: ["AI", "assistant", "natural language", "MQL", "query generation", "aggregation", "generative AI"]
+---
+
+MongoDB Compass includes a built-in AI assistant that translates natural language questions into MQL find queries and aggregation pipelines. This page explains how to enable the assistant, compose prompts, and understand how your data is handled.
+
+## How it works
+
+When you type a question in the assistant panel, Compass sends your prompt along with the field names and schema of the current collection to MongoDB's AI service. The service returns a query or pipeline that you can review and run. No document data is sent — only schema information (field names and BSON types).
+
+The assistant can generate:
+
+- **Find queries** — filter, project, sort, skip, and limit clauses
+- **Aggregation pipelines** — full multi-stage pipelines using any aggregation operator
+
+## Enable the AI assistant
+
+The AI assistant requires an Atlas account. You must sign in to Atlas from within Compass to activate AI features.
+
+<Steps>
+  <Step title="Open Compass settings">
+    Click the **Compass** menu and select **Settings**, or press `Ctrl+,` (`Cmd+,` on macOS).
+  </Step>
+  <Step title="Sign in to Atlas">
+    In the **Connect** section, click **Log in to Atlas**. Complete the authentication flow in the browser window that opens.
+  </Step>
+  <Step title="Enable AI features">
+    After signing in, return to **Settings** and enable the **Enable AI features** toggle. Click **Save**.
+  </Step>
+  <Step title="Accept the opt-in prompt">
+    The first time you use the assistant, Compass displays an opt-in prompt explaining what data is sent to the AI service. Click **Enable** to proceed.
+  </Step>
+</Steps>
+
+<Note>
+  If you are connected to an Atlas cluster, AI features are automatically scoped to your Atlas project. For non-Atlas connections, the assistant uses unauthenticated endpoints that are rate-limited by IP address.
+</Note>
+
+## Use the AI assistant
+
+<Steps>
+  <Step title="Open a collection">
+    In the left sidebar, expand a database and click a collection to open it. Navigate to the **Documents** or **Aggregations** tab.
+  </Step>
+  <Step title="Open the assistant panel">
+    Click the **AI** button in the query bar or aggregation toolbar to open the assistant input field.
+  </Step>
+  <Step title="Type your question">
+    Enter a natural language description of the data you want. For example:
+
+    - `find all users older than 30`
+    - `group orders by status and count them`
+    - `return the 10 most recent log entries sorted by timestamp`
+    - `find products where price is less than 50 and category is electronics`
+  </Step>
+  <Step title="Review the generated query">
+    Compass populates the query bar or pipeline builder with the generated MQL. Review it before running.
+  </Step>
+  <Step title="Run or edit the query">
+    Click **Find** or **Run** to execute the query, or edit the generated MQL directly if adjustments are needed.
+  </Step>
+</Steps>
+
+<Tip>
+  Be specific in your prompts. Including field names from your schema (for example, `find documents where status equals "shipped"`) produces more accurate results than vague descriptions.
+</Tip>
+
+## Privacy and data handling
+
+<Note>
+  The AI assistant sends the following information to MongoDB's AI service:
+
+  - Your natural language prompt
+  - The collection's field names and BSON types (schema)
+  - Up to a small number of sample documents (used only to improve query accuracy; Compass reduces or omits sample documents if the request size is too large)
+
+  **No document data beyond sample documents is sent.** Passwords and connection strings are never included. If your collection contains sensitive field values, you can disable sample document sending by adjusting the request size behavior described above. Storage of conversation history can be disabled per-message for connections using MongoDB Client-Side Field Level Encryption (FLE).
+</Note>
+
+## Interpret explain plans with the assistant
+
+Beyond generating queries, the assistant can analyze explain plan output. After running a query or aggregation, click **Explain** and then click **Ask AI** to have the assistant summarize the execution plan, identify performance issues, and suggest optimizations such as index creation.
+
+## Troubleshoot the assistant
+
+<AccordionGroup>
+  <Accordion title="The AI button is not visible">
+    Verify that you are signed in to Atlas in Compass settings and that the **Enable AI features** toggle is on. The button only appears on the **Documents** and **Aggregations** tabs of a collection.
+  </Accordion>
+  <Accordion title="The request returns an error about size">
+    Compass enforces a maximum request size of 5 MB. If your collection has very large documents, the assistant trims sample documents automatically. If the error persists, try on a collection with smaller documents.
+  </Accordion>
+  <Accordion title="The assistant is unavailable on a non-genuine MongoDB server">
+    When connected to a non-genuine MongoDB server (for example, DocumentDB or Cosmos DB with MongoDB API), the assistant displays a warning and may not provide accurate guidance. Use a genuine MongoDB deployment for full AI assistant support.
+  </Accordion>
+</AccordionGroup>

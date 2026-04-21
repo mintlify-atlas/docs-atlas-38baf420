@@ -1,0 +1,458 @@
+---
+title: 'MongoDB Data Service: the Compass database layer'
+description: 'Understand how mongodb-data-service abstracts the MongoDB Node.js driver, what methods it exposes, and how plugins consume it as a service.'
+keywords: ['data-service', 'mongodb driver', 'database layer', 'find', 'aggregate', 'connection', 'contributing']
+---
+
+The `mongodb-data-service` package (`packages/data-service`) is the database layer for Compass. It wraps the [MongoDB Node.js driver](https://github.com/mongodb/node-mongodb-native) with a consistent, higher-level API that all plugins consume rather than talking to the driver directly. This page describes how to create a `DataService` instance, which methods are available, and how plugins receive the service at runtime.
+
+## Installation
+
+The package is already included in the monorepo. If you are building an external tool that depends on it, install it with:
+
+```bash
+npm install --save mongodb-data-service
+```
+
+## Creating a service instance
+
+Use the top-level `connect` function to create and connect a `DataService`. Pass a `ConnectionOptions` object that at minimum includes a `connectionString`:
+
+```javascript
+import { connect } from 'mongodb-data-service';
+
+const dataService = await connect({
+  connectionOptions: {
+    connectionString: 'mongodb://localhost:27017/mydb',
+  },
+});
+```
+
+The function returns a fully connected `DataService` instance. Call `dataService.disconnect()` when you are done to release the underlying driver connections.
+
+### `ConnectionOptions` shape
+
+```typescript
+interface ConnectionOptions {
+  // MongoDB connection string, including any driver options
+  connectionString: string;
+
+  // Optional SSH tunnel configuration
+  sshTunnel?: ConnectionSshOptions;
+
+  // Use application-level proxy instead of a Socks5/SSH tunnel
+  useApplicationLevelProxy?: boolean;
+
+  // OIDC authentication options
+  oidc?: OIDCOptions;
+
+  // Client-side field-level encryption (CSFLE) options
+  fleOptions?: ConnectionFleOptions;
+}
+```
+
+<Note>
+  Compass itself constructs `DataService` instances through `DataServiceImpl` rather than through the exported `connect` helper. The `connect` helper is the public API intended for direct consumers of the package.
+</Note>
+
+## Core API
+
+The `DataService` interface is defined in `packages/data-service/src/data-service.ts`. The methods below cover the operations used by most plugins.
+
+### Connection management
+
+<AccordionGroup>
+  <Accordion title="connect(options?)">
+    Establishes the underlying driver connections. Called automatically when you use the `connect` factory function.
+
+    ```typescript
+    connect(options?: {
+      signal?: AbortSignal;
+      productName?: string;
+      productDocsLink?: string;
+    }): Promise<void>
+    ```
+  </Accordion>
+
+  <Accordion title="disconnect()">
+    Closes all open connections and cleans up internal state.
+
+    ```typescript
+    disconnect(): Promise<void>
+    ```
+  </Accordion>
+
+  <Accordion title="isConnected()">
+    Returns `true` when the service has an active connection.
+
+    ```typescript
+    isConnected(): boolean
+    ```
+  </Accordion>
+
+  <Accordion title="getConnectionOptions()">
+    Returns the `ConnectionOptions` that were provided when the service was created.
+
+    ```typescript
+    getConnectionOptions(): Readonly<ConnectionOptions>
+    ```
+  </Accordion>
+</AccordionGroup>
+
+### Reading documents
+
+<AccordionGroup>
+  <Accordion title="find(ns, filter, options?, executionOptions?)">
+    Runs a `find` query and returns the matching documents as an array.
+
+    ```typescript
+    find(
+      ns: string,
+      filter: Filter<Document>,
+      options?: FindOptions,
+      executionOptions?: ExecutionOptions & {
+        fallbackReadPreference?: ReadPreferenceMode;
+      }
+    ): Promise<Document[]>
+    ```
+
+    **Example:**
+
+    ```javascript
+    const docs = await dataService.find(
+      'mydb.orders',
+      { status: 'pending' },
+      { limit: 100, sort: { createdAt: -1 } }
+    );
+    ```
+  </Accordion>
+
+  <Accordion title="findCursor(ns, filter, options?)">
+    Returns a driver `FindCursor` for streaming results instead of collecting them all into memory.
+
+    ```typescript
+    findCursor(
+      ns: string,
+      filter: Filter<Document>,
+      options?: FindOptions
+    ): FindCursor
+    ```
+  </Accordion>
+
+  <Accordion title="aggregate(ns, pipeline, options?, executionOptions?)">
+    Executes an aggregation pipeline and returns the results as an array.
+
+    ```typescript
+    aggregate(
+      ns: string,
+      pipeline: Document[],
+      options?: AggregateOptions,
+      executionOptions?: ExecutionOptions
+    ): Promise<Document[]>
+    ```
+
+    **Example:**
+
+    ```javascript
+    const results = await dataService.aggregate(
+      'mydb.sales',
+      [
+        { $match: { year: 2024 } },
+        { $group: { _id: '$region', total: { $sum: '$amount' } } },
+      ]
+    );
+    ```
+  </Accordion>
+
+  <Accordion title="count(ns, filter, options?, executionOptions?)">
+    Counts documents matching a filter using `countDocuments`.
+
+    ```typescript
+    count(
+      ns: string,
+      filter: Filter<Document>,
+      options?: CountDocumentsOptions,
+      executionOptions?: ExecutionOptions
+    ): Promise<number>
+    ```
+  </Accordion>
+
+  <Accordion title="estimatedCount(ns, options?, executionOptions?)">
+    Returns a fast estimated document count using collection metadata. Suitable for displaying approximate counts in the UI.
+
+    ```typescript
+    estimatedCount(
+      ns: string,
+      options?: EstimatedDocumentCountOptions,
+      executionOptions?: ExecutionOptions
+    ): Promise<number>
+    ```
+  </Accordion>
+
+  <Accordion title="sample(ns, args?, options?, executionOptions?)">
+    Returns a random sample of documents from the collection using the `$sample` aggregation stage.
+
+    ```typescript
+    sample(
+      ns: string,
+      args?: SampleOptions,
+      options?: AggregateOptions,
+      executionOptions?: ExecutionOptions
+    ): Promise<Document[]>
+    ```
+
+    `SampleOptions` lets you specify `size`, a `query` pre-filter, and `fields` projection:
+
+    ```javascript
+    const sample = await dataService.sample(
+      'mydb.events',
+      { size: 50, query: { type: 'click' } }
+    );
+    ```
+  </Accordion>
+</AccordionGroup>
+
+### Writing documents
+
+<AccordionGroup>
+  <Accordion title="insertOne(ns, doc, options?)">
+    Inserts a single document.
+
+    ```typescript
+    insertOne(
+      ns: string,
+      doc: Document,
+      options?: InsertOneOptions
+    ): Promise<InsertOneResult<Document>>
+    ```
+  </Accordion>
+
+  <Accordion title="insertMany(ns, docs, options?)">
+    Inserts multiple documents in a single call.
+
+    ```typescript
+    insertMany(
+      ns: string,
+      docs: Document[],
+      options?: BulkWriteOptions
+    ): Promise<InsertManyResult<Document>>
+    ```
+  </Accordion>
+
+  <Accordion title="updateOne / updateMany">
+    Update operations follow the same namespace + filter + update pattern:
+
+    ```typescript
+    updateOne(
+      ns: string,
+      filter: Filter<Document>,
+      update: Document,
+      options?: UpdateOptions
+    ): Promise<Document | null>
+
+    updateMany(
+      ns: string,
+      filter: Filter<Document>,
+      update: UpdateFilter<Document>,
+      options?: UpdateOptions
+    ): Promise<UpdateResult>
+    ```
+  </Accordion>
+
+  <Accordion title="deleteOne / deleteMany">
+    ```typescript
+    deleteOne(
+      ns: string,
+      filter: Filter<Document>,
+      options?: DeleteOptions
+    ): Promise<DeleteResult>
+
+    deleteMany(
+      ns: string,
+      filter: Filter<Document>,
+      options?: DeleteOptions
+    ): Promise<DeleteResult>
+    ```
+  </Accordion>
+</AccordionGroup>
+
+### Collections and databases
+
+<AccordionGroup>
+  <Accordion title="listCollections(databaseName, filter?, options?)">
+    Lists collections in a database, merging results from `listCollections` with any collections inferred from user privileges.
+
+    ```typescript
+    listCollections(
+      databaseName: string,
+      filter?: Document,
+      options?: {
+        nameOnly?: true;
+        fetchNamespacesFromPrivileges?: boolean;
+        privileges?: ... | null;
+      }
+    ): Promise<CollectionDetails[]>
+    ```
+  </Accordion>
+
+  <Accordion title="collectionInfo(dbName, collName)">
+    Returns normalized collection metadata for a specific collection.
+
+    ```typescript
+    collectionInfo(dbName: string, collName: string): Promise<CollectionInfo | null>
+    ```
+  </Accordion>
+
+  <Accordion title="collectionStats(databaseName, collectionName, collectionType)">
+    Returns storage statistics for a collection, including document count, size, and index information. Handles views and time-series collections.
+
+    ```typescript
+    collectionStats(
+      databaseName: string,
+      collectionName: string,
+      collectionType: 'collection' | 'view' | 'timeseries'
+    ): Promise<CollectionStats>
+    ```
+  </Accordion>
+
+  <Accordion title="listDatabases(options?)">
+    Lists all databases on the connected instance, augmented by any databases visible from user privileges and roles.
+
+    ```typescript
+    listDatabases(options?: {
+      nameOnly?: true;
+      fetchNamespacesFromPrivileges?: boolean;
+      privileges?: ... | null;
+      roles?: ... | null;
+    }): Promise<DatabaseDetails[]>
+    ```
+  </Accordion>
+
+  <Accordion title="databaseStats(name)">
+    Returns storage statistics for a named database.
+
+    ```typescript
+    databaseStats(name: string): Promise<DatabaseInfo & { name: string }>
+    ```
+  </Accordion>
+</AccordionGroup>
+
+### Instance details
+
+<AccordionGroup>
+  <Accordion title="instance()">
+    Returns top-level instance details — topology type, MongoDB version, databases, and authentication info.
+
+    ```typescript
+    instance(): Promise<InstanceDetails>
+    ```
+
+    <Warning>
+      `instance()` is marked `@deprecated` in the source. Prefer using `InstanceModel` from `packages/instance-model` instead.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="serverStatus()">
+    Returns the raw output of the `serverStatus` command.
+
+    ```typescript
+    serverStatus(): Promise<Document>
+    ```
+  </Accordion>
+
+  <Accordion title="currentOp()">
+    Returns the output of `currentOp`, useful for monitoring in-progress operations.
+
+    ```typescript
+    currentOp(): Promise<{ inprog: Document }>
+    ```
+  </Accordion>
+</AccordionGroup>
+
+### Indexes
+
+<AccordionGroup>
+  <Accordion title="indexes(ns, options?, executionOptions?)">
+    Returns the index definitions for a collection.
+
+    ```typescript
+    indexes(
+      ns: string,
+      options?: IndexInformationOptions,
+      executionOptions?: ExecutionOptions
+    ): Promise<IndexDefinition[]>
+    ```
+  </Accordion>
+
+  <Accordion title="createIndex(ns, spec, options)">
+    Creates an index on the specified namespace.
+
+    ```typescript
+    createIndex(
+      ns: string,
+      spec: IndexSpecification,
+      options: CreateIndexesOptions
+    ): Promise<string>
+    ```
+  </Accordion>
+
+  <Accordion title="dropIndex(ns, name)">
+    Drops an index by name.
+
+    ```typescript
+    dropIndex(ns: string, name: string): Promise<Document>
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Events
+
+`DataService` extends `EventEmitter` with a typed event map. Listen to these events to react to connection state changes:
+
+```typescript
+interface DataServiceEventMap {
+  topologyDescriptionChanged: (evt: TopologyDescriptionChangedEvent) => void;
+  serverHeartbeatFailed: (evt: ServerHeartbeatFailedEvent) => void;
+  connectionInfoSecretsChanged: () => void;
+  close: () => void;
+  oidcAuthFailed: (error: string) => void;
+}
+```
+
+**Example:**
+
+```javascript
+dataService.on('topologyDescriptionChanged', (event) => {
+  console.log('New topology type:', event.newDescription.type);
+});
+```
+
+## How plugins consume the data service
+
+Compass plugins do not instantiate `DataService` themselves. Instead, the service is injected at activation time through the service locator pattern provided by `@mongodb-js/compass-app-registry`.
+
+A plugin declares its dependency on the data service by passing the `dataServiceLocator` function as a service when registering:
+
+```typescript
+import { registerCompassPlugin } from '@mongodb-js/compass-app-registry';
+import { dataServiceLocator } from 'mongodb-data-service/provider';
+
+const MyPlugin = registerCompassPlugin(
+  {
+    name: 'MyPlugin',
+    component: MyPluginComponent,
+    activate(initialProps, { dataService }) {
+      // dataService is the connected DataService instance
+      const store = configureStore({ dataService });
+      return { store, deactivate: () => store.dispatch(cleanup()) };
+    },
+  },
+  { dataService: dataServiceLocator }
+);
+```
+
+The `dataService` value passed to `activate` is the live, connected instance for the current connection. When the connection changes or the plugin is deactivated, the service is cleaned up automatically.
+
+<Tip>
+  To test a plugin that depends on the data service, use `MyPlugin.withMockServices({ dataService: sinon.stub() })`. This replaces the real locator with a test double without requiring a real MongoDB connection.
+</Tip>

@@ -1,0 +1,136 @@
+---
+title: "Configure MongoDB Compass preferences and settings"
+description: "Adjust Compass behavior, privacy controls, proxy configuration, and theme from the Settings modal to match your workflow and environment."
+keywords: ["compass settings", "preferences", "theme", "proxy", "privacy", "telemetry"]
+---
+
+MongoDB Compass stores all user preferences locally and exposes them through the **Settings** modal. This page covers every configurable option available in that modal, including theme, privacy controls, proxy configuration, and general behavior toggles.
+
+To open **Settings**, press `Cmd+,` on macOS or `Ctrl+,` on Windows and Linux, or select **Settings** from the application menu. After making changes, click **Save** to apply them.
+
+<Note>
+  All preferences are stored locally on your machine and persist across Compass restarts. They are not synced to MongoDB Atlas or any remote service.
+</Note>
+
+## Settings sections
+
+<AccordionGroup>
+  <Accordion title="General">
+    The **General** tab contains feature toggles that control how Compass behaves during your sessions.
+
+    | Setting | Default | Description |
+    |---|---|---|
+    | **Set Read-Only Mode** | Off | Removes all write and delete capabilities from the UI. Compass operates in a fully read-only state. |
+    | **Set Read-Write Mode** | Off | Limits Compass to data read/write operations only. Capabilities such as renaming or dropping namespaces and editing indexes are removed. |
+    | **Enable MongoDB Shell** | On | Shows the embedded mongosh shell at the bottom of the Compass window. Disable to prevent shell access to your deployments. |
+    | **Show Database and Collection Statistics** | On | Allows Compass to call `dbStats` and `collStats` to display storage statistics. Disabling this reduces Compass overhead on your deployments. |
+    | **Protect Connection String Secrets** | Off | Hides credentials in connection strings from the Compass UI. When enabled, the connection string input displays a masked value. |
+    | **Default Sort for Query Bar** | MongoDB server default | Applies a default sort to all queries run from the query bar. Options are `{ _id: 1 }`, `{ _id: -1 }`, `{ $natural: -1 }`, or the server default (natural order). Not available for views and time series collections. |
+    | **Show Kerberos Password Field** | Off | Adds a password field to the connection form for Kerberos authentication. Useful when authenticating as a different user than the current system user. |
+    | **Upper Limit for maxTimeMS** | None | Sets a maximum allowed value for `maxTimeMS` on Compass database operations. Leave empty for no limit. |
+    | **Install Compass as URL Protocol Handler** | On | Registers Compass as the handler for `mongodb://` and `mongodb+srv://` URLs. Available on macOS and Windows only. |
+    | **Show Quit Confirmation Dialog** | On | Shows a confirmation dialog when you quit Compass with `Cmd+Q` or `Ctrl+Q`. |
+    | **Infer additional namespaces from privileges** | On | Shows databases and collections implied by your roles and privileges, in addition to those returned by `listDatabases` and `listCollections`. |
+    | **Legacy UUID display encoding** | Raw data | Controls how legacy UUID values (binary subtype 3) are displayed. Options: raw data, Legacy Java UUID, Legacy C# UUID, and Legacy Python UUID. |
+    | **Enable DevTools** | Off | Enables the Chromium Developer Tools for debugging Electron processes. Available in development builds only. |
+  </Accordion>
+
+  <Accordion title="Theme">
+    The **Theme** tab lets you choose the visual appearance of Compass.
+
+    | Option | Description |
+    |---|---|
+    | **Light** | Uses the light color scheme regardless of your operating system setting. |
+    | **Dark** | Uses the dark color scheme regardless of your operating system setting. |
+    | **OS Theme** | Automatically follows your operating system's light or dark mode preference. |
+
+    You can also set the theme from the command line or a global configuration file using the `theme` option with values `LIGHT`, `DARK`, or `OS_THEME`.
+  </Accordion>
+
+  <Accordion title="Privacy">
+    The **Privacy** tab controls whether Compass makes outbound requests to third-party services. None of your personal information or stored data is submitted through any of these options.
+
+    | Setting | Default | Description |
+    |---|---|---|
+    | **Enable Automatic Updates** | On | Allows Compass to periodically check for and download new versions. Requires network access. |
+    | **Enable Geographic Visualizations** | On | Allows Compass to request tiles from a third-party mapping service to render geographic data in the Schema tab. Requires network access. |
+    | **Enable Usage Statistics** | On | Sends anonymous usage statistics to MongoDB to help improve the product. No personal information or stored data is included. |
+    | **Give Product Feedback** | On | Enables an in-app feedback tool that the MongoDB product team can use to request occasional feedback. Requires network access. |
+
+    <Note>
+      All Privacy settings are automatically disabled if you turn off **Enable network traffic other than to the MongoDB database** (the master network traffic switch, configurable via the command line or global config).
+    </Note>
+  </Accordion>
+
+  <Accordion title="Proxy configuration">
+    The **Proxy Configuration** tab controls how Compass routes outbound requests to external services such as auto-updates, telemetry, and geographic tile servers. Proxy settings do not affect your connections to MongoDB deployments.
+
+    Choose one of three modes using the radio selector:
+
+    **No Proxy**
+    Compass makes outbound requests directly without using any proxy. Environment variable proxy settings are ignored.
+
+    **System Proxy**
+    Compass uses the proxy specified in your operating system environment variables (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`).
+
+    **Manual Configuration**
+    You specify a proxy URL directly. Compass supports HTTP, HTTPS, and SOCKS5 proxies.
+
+    When you select **System Proxy** or **Manual Configuration**, an **Excluded hosts** field appears. Enter a comma-separated list of hostnames or IP addresses that Compass should connect to directly, bypassing the proxy.
+
+    For manual configuration, you can also specify:
+    - Proxy URL (for example, `http://proxy.example.com:8080` or `socks5://user:pass@proxy.example.com:1080`)
+    - Username and password for proxy authentication
+
+    <Tip>
+      You can pre-configure the proxy setting using the global configuration file or the `--proxy` command-line flag, which prevents users from changing it in the UI.
+    </Tip>
+  </Accordion>
+
+  <Accordion title="Artificial Intelligence">
+    The **Artificial Intelligence** tab appears when your MongoDB Atlas account has access to the AI feature rollout. It controls generative AI capabilities within Compass.
+
+    | Setting | Default | Description |
+    |---|---|---|
+    | **Enable AI Features** | On | Allows Compass to use AI features that make requests to third-party services, including natural-language query generation. Disable to prevent all AI-related network requests. |
+    | **Enable sending sample field values** | Off | When enabled, Compass includes sample field values from your collection when generating queries and aggregations. Supplying sample values improves AI result quality but sends data to the AI service. |
+    | **Enable read-only tools in the MongoDB Assistant** | On | Allows the MongoDB Assistant to interact with your databases using read-only tools. All actions require your approval before running. |
+
+    <Warning>
+      Enabling **Enable sending sample field values** will transmit actual data from your collections to the AI service. Do not enable this option if you work with sensitive or regulated data.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="OIDC">
+    The **OIDC** tab appears when OIDC authentication is enabled. It controls how Compass handles OIDC identity provider authentication flows.
+
+    | Setting | Default | Description |
+    |---|---|---|
+    | **Show Device Auth Flow Checkbox** | Off | Adds a checkbox to the connection form that enables device authorization flow as a fallback when browser-based authentication is unavailable. This is a less secure authentication flow. |
+    | **Browser command to use for authentication** | System default | Specifies a shell command to launch a browser for OIDC authentication. Leave empty to use your system's default browser. |
+    | **Stay logged in with OIDC** | On | Keeps you logged in between sessions when using the `MONGODB-OIDC` authentication mechanism. Access tokens are encrypted using the system keychain before being stored on disk. |
+  </Accordion>
+</AccordionGroup>
+
+## Keyboard shortcuts
+
+The following keyboard shortcuts are available throughout Compass:
+
+| Action | macOS | Windows / Linux |
+|---|---|---|
+| Open Settings | `Cmd+,` | `Ctrl+,` |
+| Quit Compass | `Cmd+Q` | `Ctrl+Q` |
+| New connection | `Cmd+N` | `Ctrl+N` |
+| Disconnect | `Cmd+Shift+D` | `Ctrl+Shift+D` |
+| Toggle shell | `Cmd+`` ` | `Ctrl+`` ` |
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Save and organize connections" icon="bookmark" href="/connections/manage">
+    Name, color-label, favorite, and delete your saved connections.
+  </Card>
+  <Card title="Import and export connections" icon="arrow-right-left" href="/connections/import-export">
+    Share connection configurations across machines or team members using JSON export files.
+  </Card>
+</CardGroup>

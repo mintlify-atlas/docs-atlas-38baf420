@@ -1,0 +1,103 @@
+---
+title: 'Contributing to MongoDB Compass'
+description: 'Learn how to contribute code to Compass, file bugs in JIRA, and follow the commit message and pull request conventions used in the monorepo.'
+keywords: ['contributing', 'open source', 'pull request', 'commit message', 'CLA', 'JIRA']
+---
+
+MongoDB Compass is an open-source project maintained by MongoDB and welcomes community contributions. This page covers the prerequisites for contributing, the end-to-end workflow for submitting a change, commit message conventions, and where to file bugs.
+
+## Prerequisites
+
+Before writing any code, make sure your environment meets these requirements:
+
+- **Node.js** `^22`
+- **npm** `^10`
+- A [GitHub](https://github.com) account
+
+## Contribution workflow
+
+<Steps>
+  <Step title="Sign the contributor agreement">
+    Sign the [MongoDB Contributor License Agreement](http://www.mongodb.com/contributor). This is required before any contribution can be reviewed or merged.
+  </Step>
+
+  <Step title="Fork and clone the repository">
+    Fork [mongodb-js/compass](https://github.com/mongodb-js/compass) on GitHub, then clone your fork locally:
+
+    ```bash
+    git clone https://github.com/<your-username>/compass.git
+    cd compass
+    ```
+  </Step>
+
+  <Step title="Create a branch">
+    Create a branch whose name briefly describes your change:
+
+    ```bash
+    git checkout -b feat/my-feature-name
+    ```
+  </Step>
+
+  <Step title="Bootstrap the monorepo">
+    Install dependencies and compile all packages:
+
+    ```bash
+    npm run bootstrap
+    ```
+  </Step>
+
+  <Step title="Implement your change">
+    Write your code. Add or update tests in the relevant package's `tests` directory to verify your fix or prevent regressions.
+
+    Add comments around new code that explain what it is doing.
+  </Step>
+
+  <Step title="Commit your changes">
+    Follow the commit message conventions below, then push your branch and open a pull request against `main`.
+  </Step>
+</Steps>
+
+## Commit message conventions
+
+This repository uses a [Conventional Commits](https://www.conventionalcommits.org/)-style format.
+
+```
+<type>(<scope>): <description>
+```
+
+- Keep the subject line short and written in the imperative mood.
+- Use the body (optional) to explain the **why** when it is not obvious from the diff.
+- Use the footer (optional) for issue references or breaking change notes.
+
+When a pull request is associated with a COMPASS ticket, append the ticket number at the end of the PR title:
+
+```
+feat(ai): enable prompt storage COMPASS-10468
+```
+
+If there is no COMPASS ticket, use a clear descriptive title without inventing a number.
+
+## Filing bugs
+
+Report bugs by creating a ticket in the [COMPASS JIRA project](https://jira.mongodb.org/browse/COMPASS). Include as much information as possible about your environment, the steps to reproduce the issue, and what you expected to happen.
+
+## Code of conduct
+
+MongoDB is committed to providing a welcoming and inclusive community. When contributing, please follow the norms and expectations set out in the [MongoDB Community Code of Conduct](https://www.mongodb.com/community/forums/faq).
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Local development" icon="laptop" href="/contributing/local-development">
+    Set up your local environment, run the application, and build distribution packages.
+  </Card>
+  <Card title="Plugin system" icon="puzzle-piece" href="/contributing/plugin-system">
+    Understand how Compass plugins work and how to create or extend them.
+  </Card>
+  <Card title="Testing" icon="flask" href="/contributing/testing">
+    Run tests for individual packages and learn the testing philosophy used across the monorepo.
+  </Card>
+  <Card title="Monorepo structure" icon="folder-tree" href="/contributing/monorepo-structure">
+    Explore how packages, configs, and build tooling are organized in the repository.
+  </Card>
+</CardGroup>

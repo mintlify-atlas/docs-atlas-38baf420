@@ -1,0 +1,134 @@
+---
+title: "Insert, view, edit, and delete MongoDB documents"
+description: "Learn how to use the Documents tab in Compass to query, insert, edit, and delete documents using MQL filters, projection, sort, and limit fields."
+keywords: ["crud", "documents", "insert", "edit", "delete", "filter", "MQL", "compass"]
+---
+
+The **Documents** tab in MongoDB Compass is the primary interface for working with individual records in a collection. This page covers how to view documents across the three available display modes, filter results with MongoDB Query Language (MQL), insert new documents, edit existing ones inline, and delete documents you no longer need.
+
+## View documents
+
+The Documents tab displays up to 25, 50, 75, or 100 documents per page (selectable from the toolbar). Use the **Previous Page** and **Next Page** chevron buttons to paginate through results. The document count for the current query appears between the navigation controls.
+
+<Tabs>
+  <Tab title="List view">
+    List view renders each document as an expandable key–value tree. You can expand nested documents and arrays by clicking the disclosure arrow next to a field. Click **Output Options** in the toolbar and select **Expand all documents** or **Collapse all documents** to change the depth of every document at once.
+
+    Each document in List view shows a pencil icon and a trash icon when you hover over it. Use these to edit or delete the document without leaving the view.
+  </Tab>
+  <Tab title="JSON view">
+    JSON view renders each document as formatted Extended JSON (EJSON). This is useful when you want to see exact BSON type annotations such as `{"$oid": "..."}` for ObjectIds or `{"$date": "..."}` for dates.
+
+    Click the pencil icon on a document in JSON view to open a full JSON editor for that document. Changes are validated before being written back to the collection.
+  </Tab>
+  <Tab title="Table view">
+    Table view presents documents in a spreadsheet-style grid with one row per document and one column per top-level field. Fields that appear in some documents but not others show an empty cell.
+
+    Click any cell to edit its value directly. Nested documents are represented as a collapsible sub-table. The **Output Options** menu is disabled in Table view.
+  </Tab>
+</Tabs>
+
+## Filter documents
+
+The query bar at the top of the Documents tab accepts MQL filter expressions that are passed to `find()`. Type a filter expression and click **Find** to execute the query. Click the reset button (circular arrow) to return to an unfiltered view.
+
+**Basic filter examples:**
+
+```javascript
+// Match on an exact field value
+{ status: "active" }
+
+// Match documents where age is greater than 25
+{ age: { $gt: 25 } }
+
+// Match on multiple fields
+{ department: "engineering", level: { $gte: 3 } }
+
+// Match documents containing a value in an array field
+{ tags: "mongodb" }
+
+// Match documents where a nested field equals a value
+{ "address.city": "New York" }
+```
+
+### Additional query options
+
+Click the **Options** toggle next to the filter bar to reveal the projection, sort, skip, and limit fields.
+
+| Field | Description | Example |
+|---|---|---|
+| **Project** | Select fields to include or exclude | `{ name: 1, email: 1, _id: 0 }` |
+| **Sort** | Specify sort order for one or more fields | `{ createdAt: -1 }` |
+| **Skip** | Skip this many documents before returning results | `100` |
+| **Limit** | Return at most this many documents | `50` |
+
+<Note>
+When **Skip** or **Limit** are set, the bulk update and bulk delete operations are disabled. Remove both values from those fields before performing bulk operations.
+</Note>
+
+## Insert a document
+
+<Steps>
+  <Step title="Open the insert dialog">
+    Click **Add Data** in the toolbar and select **Insert document**. A modal dialog opens with a new document pre-populated with an `_id` field containing a generated ObjectId.
+  </Step>
+  <Step title="Choose a view mode">
+    Use the segmented control in the top-right of the dialog to switch between **JSON** view (for pasting or typing raw EJSON) and **List** view (for building the document field by field using a form). JSON view supports inserting multiple documents at once by providing a JSON array.
+  </Step>
+  <Step title="Add your fields and values">
+    In **List** view, click the **+** button next to any field to add a sibling field. Use the type selector dropdown to choose a BSON type such as `String`, `Int32`, `Double`, `Date`, `ObjectId`, or `Array`. In **JSON** view, type or paste valid Extended JSON.
+
+    ```json
+    {
+      "_id": { "$oid": "64b2f0c7e1d2a3b4c5d6e7f8" },
+      "name": "Ada Lovelace",
+      "age": 36,
+      "active": true,
+      "createdAt": { "$date": "1815-12-10T00:00:00.000Z" }
+    }
+    ```
+  </Step>
+  <Step title="Insert the document">
+    Click **Insert**. Compass calls `insertOne()` (or `insertMany()` when you provide a JSON array) and refreshes the document list. If the insert fails, an error banner appears at the bottom of the dialog with the server error message.
+  </Step>
+</Steps>
+
+<Tip>
+To insert data from a JSON or CSV file, click **Add Data** and select **Import JSON or CSV file** instead. See [Import and export collection data](/documents/import-export) for the full import workflow.
+</Tip>
+
+## Edit a document
+
+<Steps>
+  <Step title="Hover over the document">
+    In **List** or **JSON** view, hover over the document you want to modify. A pencil icon and a trash icon appear on the right side of the document row.
+  </Step>
+  <Step title="Click the pencil icon">
+    Click the pencil (edit) icon to enter edit mode for that document. The document expands into an editable form. In **List** view each field becomes an inline input. In **JSON** view the document opens in a full editor.
+  </Step>
+  <Step title="Make your changes">
+    Modify field values, add new fields using the **+** button, or remove fields using the **−** button next to each key. Change a field's BSON type using the type dropdown if needed.
+  </Step>
+  <Step title="Save or cancel">
+    Click **Update** to write your changes back to the collection using `replaceOne()` on the document's `_id`. Click **Cancel** to discard all changes. If the update produces a validation error, Compass displays the server error inline.
+  </Step>
+</Steps>
+
+## Delete a document
+
+Hover over the document and click the **trash** icon that appears. A confirmation prompt asks you to confirm the deletion. Click **Delete** to proceed. Compass calls `deleteOne()` using the document's `_id` as the filter.
+
+<Warning>
+Document deletion is permanent. Compass does not provide an undo function. Always ensure you have a backup or are operating on the correct document before confirming a delete.
+</Warning>
+
+## Bulk operations
+
+When no **Skip** or **Limit** is set in the query bar, you can perform bulk operations on all documents matching your current filter.
+
+- **Update** — Click the **Update** button in the toolbar to open the bulk update modal. Provide an MQL update expression such as `{ $set: { status: "archived" } }` to apply to every matching document.
+- **Delete** — Click the **Delete** button to open the bulk delete modal. Confirm to call `deleteMany()` with your current filter.
+
+<Note>
+Bulk update and bulk delete respect the filter currently set in the query bar. An empty filter (`{}`) targets every document in the collection.
+</Note>

@@ -1,0 +1,176 @@
+---
+title: "Build aggregation pipelines visually in Compass"
+description: "Use the Compass Aggregations tab to add pipeline stages, preview stage results, save pipelines, and export to mongosh, Python, Node.js, and more."
+keywords: ["aggregation", "pipeline", "stages", "compass", "aggregations tab", "export to language"]
+---
+
+The **Aggregations** tab in MongoDB Compass provides a visual pipeline builder that lets you construct, preview, and run MongoDB aggregation pipelines without writing raw shell commands. Each stage is shown as a separate card with a live preview of the documents that flow through it. This page explains how to add stages, interpret stage output, save pipelines for later use, and export them to code in multiple languages.
+
+## The pipeline builder interface
+
+When you open the Aggregations tab for a collection, Compass shows the pipeline workspace with:
+
+- **Input documents panel** — a sample of documents from the collection that enter the pipeline.
+- **Stage cards** — one card per stage, each with a stage operator selector, a code editor for the stage expression, and a preview panel showing the first few output documents from that stage.
+- **Add Stage button** — appears below the last stage card and adds a new stage to the end of the pipeline.
+- **Toolbar** — contains controls for auto-preview, settings (sample size, max time), save, and export.
+
+Auto-preview is enabled by default. Each time you modify a stage expression, Compass re-runs the pipeline up to that stage and updates the preview automatically.
+
+## Build a pipeline
+
+The following example groups an `orders` collection by `customerId` and counts the number of orders per customer, then sorts the results from most to fewest orders.
+
+<Steps>
+  <Step title="Open the Aggregations tab">
+    Navigate to your collection in the left sidebar. Click the **Aggregations** tab in the collection workspace.
+  </Step>
+  <Step title="Add a $match stage">
+    Click **Add Stage**. A new stage card appears. Click the stage operator dropdown (which shows a placeholder) and select **$match**. In the expression editor, enter a filter to narrow the input set:
+
+    ```javascript
+    { status: "completed" }
+    ```
+
+    The preview panel updates to show only documents where `status` equals `"completed"`.
+  </Step>
+  <Step title="Add a $group stage">
+    Click **Add Stage** again and select **$group**. Enter the grouping expression:
+
+    ```javascript
+    {
+      _id: "$customerId",
+      orderCount: { $sum: 1 },
+      totalAmount: { $sum: "$amount" }
+    }
+    ```
+
+    The preview panel shows one document per unique `customerId` with the computed `orderCount` and `totalAmount` fields.
+  </Step>
+  <Step title="Add a $sort stage">
+    Add another stage and select **$sort**. Sort by `orderCount` in descending order:
+
+    ```javascript
+    { orderCount: -1 }
+    ```
+
+    The preview now shows the customers with the most orders first.
+  </Step>
+  <Step title="Add a $limit stage (optional)">
+    To retrieve only the top 10 customers, add a **$limit** stage:
+
+    ```javascript
+    10
+    ```
+  </Step>
+  <Step title="Run the full pipeline">
+    Click the **Run** button in the toolbar (visible when auto-preview is disabled) or review the final stage preview. The results workspace shows the full pipeline output paginated.
+  </Step>
+</Steps>
+
+## Available stage operators
+
+Compass supports all standard aggregation pipeline stages. Commonly used stages include:
+
+| Stage | Purpose |
+|---|---|
+| `$match` | Filters documents, equivalent to a `find()` query |
+| `$group` | Groups documents by an expression and computes aggregates |
+| `$project` | Reshapes documents — include, exclude, rename, or compute fields |
+| `$sort` | Sorts documents by one or more fields |
+| `$limit` | Restricts the number of documents passed to the next stage |
+| `$skip` | Skips the first N documents |
+| `$unwind` | Deconstructs an array field into one document per element |
+| `$lookup` | Performs a left outer join to another collection |
+| `$addFields` | Adds new fields to documents without removing existing ones |
+| `$count` | Returns a count of documents as a single-field document |
+| `$out` | Writes pipeline results to a new or existing collection |
+| `$merge` | Merges pipeline results into an existing collection |
+| `$search` | Full-text search using Atlas Search (Atlas clusters only) |
+
+<Note>
+The `$out` and `$merge` stages write documents to a collection rather than returning them to Compass. Compass detects these stages and opens the target namespace in a new tab after the pipeline runs so you can inspect the output. Exercise caution when using these stages in production collections—they modify data permanently.
+</Note>
+
+## Save a pipeline
+
+<Steps>
+  <Step title="Click the save button">
+    Click **Save** in the pipeline toolbar (or the dropdown arrow next to it and select **Save pipeline as…**).
+  </Step>
+  <Step title="Enter a pipeline name">
+    Type a name for the pipeline in the dialog and click **Save**. Compass stores the pipeline locally, scoped to the current collection namespace.
+  </Step>
+  <Step title="Open a saved pipeline">
+    Click the **Saved Pipelines** button in the toolbar to open the saved pipelines panel on the right side of the workspace. Each saved pipeline is listed by name. Click **Open** to replace the current pipeline editor with the saved one, or **Delete** to remove it.
+  </Step>
+</Steps>
+
+## Export a pipeline to code
+
+Compass can convert the current pipeline into runnable code for several languages and drivers using [bson-transpilers](https://github.com/mongodb-js/bson-transpilers).
+
+<Steps>
+  <Step title="Open the export dialog">
+    Click the **< >** (Export to language) button in the pipeline toolbar. The export dialog opens showing the pipeline as a string.
+  </Step>
+  <Step title="Select your target language">
+    Use the language dropdown to choose from:
+
+    - **mongosh** (MongoDB Shell)
+    - **Python** (PyMongo)
+    - **Java** (MongoDB Java Driver)
+    - **Node.js** (MongoDB Node.js Driver)
+    - **C#** (.NET Driver)
+    - **Ruby** (Mongo Ruby Driver)
+    - **Go** (MongoDB Go Driver)
+    - **Rust** (MongoDB Rust Driver)
+    - **PHP** (MongoDB PHP Library)
+  </Step>
+  <Step title="Copy the generated code">
+    The right panel updates with the driver code for the selected language. Click **Copy** to copy it to your clipboard. The generated code includes the full `aggregate()` call with the pipeline array.
+
+    Example output for **Node.js**:
+
+    ```javascript
+    const pipeline = [
+      { $match: { status: "completed" } },
+      { $group: { _id: "$customerId", orderCount: { $sum: 1 }, totalAmount: { $sum: "$amount" } } },
+      { $sort: { orderCount: -1 } },
+      { $limit: 10 }
+    ];
+
+    const aggCursor = collection.aggregate(pipeline);
+    const results = await aggCursor.toArray();
+    ```
+  </Step>
+</Steps>
+
+## Create a view from a pipeline
+
+You can materialize the output of a pipeline as a read-only MongoDB view that other applications can query like a regular collection.
+
+<Steps>
+  <Step title="Open the Create View dialog">
+    Click the **Create View** option in the pipeline output options menu in the toolbar.
+  </Step>
+  <Step title="Name the view">
+    Enter a name for the view. Compass creates the view in the same database as the source collection.
+  </Step>
+  <Step title="Confirm creation">
+    Click **Create**. Compass opens the new view namespace in a new tab. The view reflects the pipeline output and is automatically updated whenever the underlying data changes.
+  </Step>
+</Steps>
+
+<Tip>
+Views are useful for exposing a subset or transformation of your data without duplicating documents. They are read-only—you cannot insert, update, or delete documents through a view.
+</Tip>
+
+## Pipeline settings
+
+Click the **Settings** gear icon in the toolbar to adjust:
+
+- **Sample size** — the number of input documents Compass uses for live previews (default: 100).
+- **Max time MS** — the maximum time in milliseconds a preview query is allowed to run before timing out.
+- **Comment mode** — adds inline comments to each stage in the pipeline editor describing what that stage does.
+- **Large limit** — increase the number of documents shown in the results workspace beyond the default.

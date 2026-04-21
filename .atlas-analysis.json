@@ -1,0 +1,104 @@
+{
+  "projectType": "saas",
+  "projectName": "MongoDB Compass",
+  "projectDescription": "MongoDB Compass is a powerful GUI for MongoDB that lets you visually explore data, run queries, build aggregation pipelines, manage indexes, validate schemas, and more.",
+  "theme": "palm",
+  "primaryColor": "#041c2c",
+  "lightColor": "#04e261",
+  "darkColor": "#047442",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "connect"
+            ]
+          },
+          {
+            "group": "Work with Data",
+            "pages": [
+              "documents/crud",
+              "documents/import-export",
+              "aggregations/pipeline-builder",
+              "schema/analysis",
+              "indexes/manage"
+            ]
+          },
+          {
+            "group": "Advanced Features",
+            "pages": [
+              "ai-assistant",
+              "schema-validation",
+              "data-modeling",
+              "shell",
+              "global-writes"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "settings",
+              "connections/manage",
+              "connections/import-export"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Contributing",
+        "groups": [
+          {
+            "group": "Developer Guide",
+            "pages": [
+              "contributing/overview",
+              "contributing/local-development",
+              "contributing/plugin-system",
+              "contributing/testing"
+            ]
+          },
+          {
+            "group": "Architecture",
+            "pages": [
+              "contributing/monorepo-structure",
+              "contributing/data-service",
+              "contributing/app-registry"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Visual document CRUD editor with inline editing",
+    "Aggregation Pipeline Builder with stage-by-stage previews",
+    "Schema analysis and visualization",
+    "Index management and explain plan viewer",
+    "Import/Export to JSON, CSV, and other formats",
+    "Integrated MongoDB Shell (mongosh)",
+    "AI-powered query and aggregation assistant",
+    "Schema validation rule editor",
+    "Data modeling diagram workspace",
+    "Connection management with import/export support",
+    "Global Writes (sharding) management",
+    "Export queries/aggregations to multiple programming languages"
+  ],
+  "publicApiSurface": [
+    "mongodb-data-service: connect(connectionOptions)",
+    "mongodb-data-service: DataService.find(namespace, filter, options)",
+    "mongodb-data-service: DataService.aggregate(namespace, pipeline, options)",
+    "mongodb-data-service: DataService.count(namespace, filter, options)",
+    "mongodb-data-service: DataService.sample(namespace, options)",
+    "@mongodb-js/compass-aggregations: AggregationsPlugin",
+    "@mongodb-js/compass-aggregations: configureStore(options)",
+    "@mongodb-js/compass-app-registry: AppRegistry",
+    "@mongodb-js/compass-components: React UI component library",
+    "compass-preferences-model: CompassPreferences",
+    "hadron-build: Electron app build tooling",
+    "bson-transpilers: compile(source, target, pipeline)"
+  ]
+}

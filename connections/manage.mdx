@@ -1,0 +1,173 @@
+---
+title: "Save and organize your MongoDB connections"
+description: "Learn how to save, name, color-label, favorite, duplicate, edit, and delete MongoDB connections in Compass for quick and organized access."
+keywords: ["compass connections", "save connection", "favorite connection", "connection string", "mongodb+srv", "organize connections"]
+---
+
+Compass stores connections locally so you can reconnect to your MongoDB deployments without re-entering credentials. This page explains how to create and save connections, organize them with names and color labels, mark them as favorites, and manage them over time.
+
+## Connection string formats
+
+Compass accepts two URI formats when you connect directly via a connection string.
+
+<Tabs>
+  <Tab title="Standard format">
+    Use the standard `mongodb://` scheme for standalone servers, replica sets, and sharded clusters.
+
+    ```text
+    mongodb://[username:password@]host[:port][/database][?options]
+    ```
+
+    Examples:
+
+    ```text
+    mongodb://localhost:27017
+    mongodb://admin:secret@db.example.com:27017/mydb?authSource=admin
+    mongodb://host1:27017,host2:27017,host3:27017/?replicaSet=rs0
+    ```
+  </Tab>
+  <Tab title="DNS SRV format">
+    Use the `mongodb+srv://` scheme for clusters that publish SRV and TXT DNS records, including MongoDB Atlas clusters.
+
+    ```text
+    mongodb+srv://[username:password@]hostname[/database][?options]
+    ```
+
+    Examples:
+
+    ```text
+    mongodb+srv://cluster0.example.mongodb.net
+    mongodb+srv://admin:secret@cluster0.example.mongodb.net/mydb
+    ```
+
+    With `mongodb+srv://`, you cannot specify a port. The driver resolves the host list and connection options from DNS.
+  </Tab>
+</Tabs>
+
+### Common connection string options
+
+Append options as query parameters after the `?` separator.
+
+| Option | Example | Description |
+|---|---|---|
+| `authSource` | `authSource=admin` | Database used to authenticate the user credentials. |
+| `replicaSet` | `replicaSet=rs0` | Name of the replica set to connect to. |
+| `tls` | `tls=true` | Enables TLS/SSL for the connection. |
+| `tlsCAFile` | `tlsCAFile=/path/to/ca.pem` | Path to the CA certificate file for TLS verification. |
+| `tlsAllowInvalidCertificates` | `tlsAllowInvalidCertificates=true` | Disables TLS certificate validation. Use only for development. |
+| `directConnection` | `directConnection=true` | Forces a direct connection to the specified host without topology discovery. |
+| `maxPoolSize` | `maxPoolSize=10` | Maximum number of connections in the connection pool. |
+
+## Save a new connection
+
+<Steps>
+  <Step title="Open the connection form">
+    On the Compass home screen, click **New connection** or press `Cmd+N` (macOS) / `Ctrl+N` (Windows/Linux).
+  </Step>
+  <Step title="Enter your connection details">
+    You can enter a full connection string in the **URI** field at the top of the form, or fill in individual fields using the **Advanced Connection Options** section.
+
+    <Tabs>
+      <Tab title="Connection string">
+        Paste or type your connection URI directly into the **URI** field. Compass parses the string and populates the advanced form fields automatically.
+
+        ```text
+        mongodb+srv://admin:yourpassword@cluster0.example.mongodb.net/mydb?authSource=admin
+        ```
+
+        <Note>
+          If the **Protect Connection String Secrets** setting is enabled in **Settings**, the URI field displays a masked value and the advanced options panel is hidden. Disable that setting to edit the connection string directly.
+        </Note>
+      </Tab>
+      <Tab title="Form-based input">
+        Expand **Advanced Connection Options** to configure the connection using discrete fields organized across tabs:
+
+        - **General**: Hostname(s), port, and connection scheme (`mongodb://` or `mongodb+srv://`). For replica sets, add multiple hosts.
+        - **Authentication**: Authentication method (username/password, X.509, Kerberos, LDAP, OIDC) and the corresponding credentials.
+        - **TLS/SSL**: Toggle TLS and provide certificate paths (CA file, client certificate, client key).
+        - **SSH Tunnel**: Connect via an SSH bastion host using a password or private key file.
+        - **Proxy/Socks5**: Connect through a SOCKS5 proxy at the connection level (distinct from the application-level proxy in Settings).
+        - **Advanced**: Set `replicaSet`, `readPreference`, `authSource`, `maxPoolSize`, and other driver options.
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Personalize the connection">
+    In the personalization fields below the URI input:
+
+    - **Name**: Give the connection a memorable label (for example, `Production Atlas Cluster` or `Local Dev`). This name appears in the sidebar.
+    - **Color**: Choose a color label from the dropdown to visually distinguish this connection in the sidebar list.
+    - **Favorite this connection**: Check this box to pin the connection to the top of your connections list.
+  </Step>
+  <Step title="Save the connection">
+    Click **Save** to store the connection without connecting, or click **Save & Connect** to save it and open a session immediately.
+
+    Saved connections appear in the left sidebar under **Connections**.
+  </Step>
+</Steps>
+
+## Organize connections
+
+### Color labels
+
+Each connection can be assigned one of several color labels. Colors appear as a small indicator next to the connection name in the sidebar, making it easy to distinguish environments at a glance. For example, you might use red for production connections and green for development clusters.
+
+To change the color of an existing connection, open the connection form by right-clicking the connection in the sidebar and selecting **Edit connection**, then update the **Color** field.
+
+### Favorite connections
+
+Marking a connection as a favorite pins it to the top of your connections list. Favorites persist across Compass sessions and are included by default when you export connections.
+
+To favorite a connection:
+- When creating or editing a connection, check **Favorite this connection** in the personalization section.
+- Right-click a connection in the sidebar and select **Favorite** from the context menu.
+
+To unfavorite, uncheck the box or right-click and select **Remove from Favorites**.
+
+<Note>
+  Compass keeps a maximum of 10 recent (non-favorite) connections. When this limit is reached, the least recently used recent connection is automatically removed. Favorite connections are never automatically removed.
+</Note>
+
+## Edit a saved connection
+
+<Steps>
+  <Step title="Locate the connection in the sidebar">
+    In the left sidebar, find the connection you want to edit.
+  </Step>
+  <Step title="Open the edit form">
+    Right-click the connection and select **Edit connection**, or hover over the connection and click the pencil icon that appears.
+  </Step>
+  <Step title="Update the connection details">
+    Modify the connection string, advanced options, name, color, or favorite status as needed.
+  </Step>
+  <Step title="Save your changes">
+    Click **Save** to apply the changes. If you are currently connected using this connection, you must disconnect first before Compass allows full edits. While connected, you can only update the name, color, and favorite status.
+  </Step>
+</Steps>
+
+## Duplicate a connection
+
+Duplicating a connection creates an independent copy with the same settings. This is useful when you want to connect to the same cluster with different authentication credentials or options.
+
+1. Right-click a connection in the sidebar.
+2. Select **Duplicate connection**.
+
+Compass opens the connection form pre-populated with the original connection's settings. Modify what you need, then click **Save**.
+
+## Delete a connection
+
+1. Right-click the connection in the sidebar.
+2. Select **Remove connection**.
+3. Confirm the deletion in the dialog that appears.
+
+Deleted connections cannot be recovered. If you want to preserve a connection before deleting it, export it first using the import/export feature.
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Import and export connections" icon="arrow-right-left" href="/connections/import-export">
+    Back up or share saved connections as a JSON file.
+  </Card>
+  <Card title="Configure settings" icon="gear" href="/settings">
+    Adjust proxy configuration, connection string protection, and other global preferences.
+  </Card>
+</CardGroup>

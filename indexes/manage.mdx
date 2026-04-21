@@ -1,0 +1,140 @@
+---
+title: "Create and manage indexes in MongoDB Compass"
+description: "View existing indexes, create single-field, compound, text, and other index types, drop them, and use explain plans to diagnose slow queries in Compass."
+keywords: ["indexes", "create index", "drop index", "explain plan", "COLLSCAN", "IXSCAN", "compass", "indexes tab"]
+---
+
+The **Indexes** tab in MongoDB Compass gives you a complete picture of the indexes on a collection: their names, types, storage sizes, and usage statistics. You can create new indexes with a guided form, drop indexes you no longer need, and run an explain plan on any query to verify that it is using the indexes you expect. This page covers the full workflow for each of these operations.
+
+<Warning>
+Creating an index on a large collection in a production environment can temporarily increase CPU and I/O usage on the server while the index build is in progress. For MongoDB 4.2 and later, index builds are performed in the background by default and do not hold a global write lock, but they may still affect query latency. Test index creation during a maintenance window or use rolling index builds when operating a replica set.
+</Warning>
+
+## View existing indexes
+
+When you open the Indexes tab, Compass queries the `$indexStats` aggregation stage and the `listIndexes` command to display a table with the following columns:
+
+| Column | Description |
+|---|---|
+| **Name & Definition** | The index name and the key pattern, for example `{ email: 1 }` |
+| **Type** | The index type: `Regular`, `Text`, `2dsphere`, `Wildcard`, `Columnstore`, or `Search` |
+| **Size** | Disk space used by the index |
+| **Usage** | The number of times the index has been used to satisfy a query since the `mongod` process last started, with the date statistics were last reset |
+| **Properties** | Flags such as `unique`, `sparse`, `partial`, `ttl`, or `compound` |
+| **Status** | `Ready`, `Building`, or an error state |
+
+Every collection has at least one index on `_id`, which cannot be dropped.
+
+Click any column header to sort the table by that column.
+
+## Create an index
+
+<Steps>
+  <Step title="Open the create index dialog">
+    Click **Create Index** in the Indexes tab toolbar. The **Create Index** modal opens.
+  </Step>
+  <Step title="Define index fields">
+    Under **Index fields**, click the field name input and type a field name or select one from the autocomplete list, which is populated from the schema analysis of the collection. Use the type dropdown to set the index direction or type for that field:
+
+    | Type value | Index type created |
+    |---|---|
+    | `1` (ascending) | Single-field or compound ascending |
+    | `-1` (descending) | Single-field or compound descending |
+    | `2dsphere` | Geospatial 2dsphere index |
+    | `text` | Text search index |
+    | `hashed` | Hashed index |
+
+    Click the **+** icon to add additional fields for a compound index. Click the **−** icon to remove a field.
+  </Step>
+  <Step title="Configure index options">
+    Expand the **Options** accordion to set advanced properties:
+
+    | Option | Description |
+    |---|---|
+    | **Unique** | Enforces uniqueness across the indexed field(s). Rejects documents with duplicate values on insert or update. |
+    | **Name** | Overrides the auto-generated index name (useful when the default name would exceed MongoDB's 127-character limit for compound indexes). |
+    | **Expire after seconds** | Creates a TTL (time-to-live) index. MongoDB automatically deletes documents where the indexed Date field is older than the specified number of seconds. Applicable only to single-field Date indexes. |
+    | **Partial filter expression** | A filter that limits which documents are included in the index. For example, `{ status: { $eq: "active" } }` indexes only active documents. |
+    | **Wildcard projection** | For wildcard indexes, specify which fields to include or exclude from the wildcard pattern. |
+    | **Collation** | Specifies language-specific string comparison rules for text fields in the index. |
+    | **Sparse** | When enabled, the index only includes documents that have the indexed field. Documents missing the field are excluded from the index entirely. |
+  </Step>
+  <Step title="Confirm and create">
+    Review your configuration and click **Create Index**. Compass issues the `createIndex()` command. For small collections the index appears in the table within seconds. For large collections, a **Building** status badge appears while the index build is in progress. The table refreshes automatically when the build completes.
+  </Step>
+</Steps>
+
+## Drop an index
+
+<Steps>
+  <Step title="Locate the index">
+    Find the index you want to remove in the Indexes table.
+  </Step>
+  <Step title="Click the drop action">
+    In the **Actions** column on the right side of the index row, click the trash icon. A confirmation dialog appears showing the index name and key pattern.
+  </Step>
+  <Step title="Confirm the drop">
+    Click **Drop Index** to confirm. Compass calls `dropIndex()` and the index is removed from the table immediately. Queries that relied on this index will fall back to a collection scan until a replacement index is created.
+  </Step>
+</Steps>
+
+<Note>
+You cannot drop the `_id` index. The drop action is not available for that row.
+</Note>
+
+## Read an explain plan
+
+The explain plan shows how MongoDB executed a query: which indexes (if any) were used, how many documents were scanned, and how long the operation took.
+
+<Steps>
+  <Step title="Set a query in the Documents tab">
+    Navigate to the **Documents** tab and enter the query you want to analyze in the filter bar. For example:
+
+    ```javascript
+    { email: "user@example.com" }
+    ```
+  </Step>
+  <Step title="Click Explain">
+    Click the **Explain** button in the query bar (visible when the explain plan preference is enabled). The Explain Plan modal opens.
+  </Step>
+  <Step title="Read the Visual Tree view">
+    By default, Compass shows a **Visual Tree** view of the query execution plan. Each node in the tree represents a query plan stage. Nodes are color-coded:
+
+    - **Green (IXSCAN)** — the query used an index scan. The node shows the index name and the bounds that were scanned.
+    - **Orange (COLLSCAN)** — the query performed a collection scan, reading every document. This is generally a sign that a suitable index is missing.
+    - **Blue (FETCH)** — documents were fetched from disk after an index lookup.
+    - **Purple (SORT)** — an in-memory sort was performed. Large in-memory sorts can be slow for collections without a supporting sort index.
+  </Step>
+  <Step title="Check the summary panel">
+    The summary panel on the right side of the explain modal shows key execution statistics:
+
+    | Metric | What it means |
+    |---|---|
+    | **Documents returned** | The number of documents in the query result |
+    | **Documents examined** | The number of documents MongoDB had to read to produce the result. A ratio much higher than documents returned indicates the index is not selective enough. |
+    | **Index keys examined** | The number of index entries scanned |
+    | **Execution time** | Total time in milliseconds for the query to execute |
+    | **Sorted in memory** | `true` if the sort was performed in memory rather than via an index |
+    | **Index type** | The type of index used: `IXSCAN`, `COLLSCAN`, `IDHACK`, `COUNT_SCAN`, or `DISTINCT_SCAN` |
+  </Step>
+  <Step title="Switch to Raw Output if needed">
+    Use the **Raw Output** toggle to view the full explain JSON document returned by MongoDB. This is useful for diagnosing edge cases or when the visual tree cannot be rendered (for example, for queries with unusual plan shapes).
+  </Step>
+</Steps>
+
+### Diagnosing slow queries with the explain plan
+
+<AccordionGroup>
+  <Accordion title="COLLSCAN on a large collection">
+    A `COLLSCAN` (collection scan) means MongoDB read every document to satisfy the query. If the collection is large, this will be slow. The fix is to create an index on the field or fields used in the query filter. After creating the index, re-run the explain plan to confirm it shows `IXSCAN` instead.
+  </Accordion>
+  <Accordion title="High ratio of documents examined to returned">
+    If **Documents examined** is significantly higher than **Documents returned** (for example, 50,000 examined to return 10 documents), the index may not be selective enough. Consider adding additional fields to a compound index, or using a partial index with a `partialFilterExpression` to index only the relevant subset of documents.
+  </Accordion>
+  <Accordion title="In-memory sort">
+    When **Sorted in memory** is `true`, MongoDB could not use an index to satisfy the sort. Add the sort field(s) to a compound index that also covers the filter fields. The field order in the index matters: filter fields first, then sort fields.
+  </Accordion>
+  <Accordion title="Fetch stage after IXSCAN">
+    A `FETCH` stage after `IXSCAN` means MongoDB used the index to find matching document identifiers, then fetched the full documents from disk to return the requested fields. If the query projects only a small number of fields that are all in the index, you can create a **covered index** by including all projected fields in the index definition so that the `FETCH` stage is eliminated.
+  </Accordion>
+</AccordionGroup>

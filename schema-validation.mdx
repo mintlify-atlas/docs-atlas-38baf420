@@ -1,0 +1,144 @@
+---
+title: "Enforce document structure with schema validation"
+description: "Use the Compass Validation tab to define JSON Schema rules controlling which documents MongoDB accepts on insert or update, with configurable actions."
+keywords: ["schema validation", "JSON Schema", "validation rules", "document structure", "bsonType", "validationAction", "validationLevel"]
+---
+
+MongoDB supports server-side schema validation that rejects or warns about documents that do not match rules you define. The **Validation** tab in Compass lets you view, edit, and apply these rules using a code editor with autocompletion, without leaving your workflow. This page covers how to create and manage validation rules, choose validation actions and levels, and write JSON Schema expressions.
+
+## How validation works
+
+Validation rules are stored on the collection in MongoDB and enforced by the server on every insert and update. In Compass, the **Validation** tab reads the current rules from the server and lets you modify them. Changes are not applied until you click **Apply**.
+
+Two settings control how the server handles validation failures:
+
+| Setting | Options | Effect |
+|---|---|---|
+| **Validation action** | `error` | Reject the document; the write fails with an error |
+| | `warn` | Allow the document but log a warning |
+| **Validation level** | `strict` | Apply rules to all inserts and all updates |
+| | `moderate` | Apply rules to inserts and updates that would pass the existing validation; existing invalid documents are exempt |
+| | `off` | Disable validation entirely |
+
+## Open the Validation tab
+
+<Steps>
+  <Step title="Connect to your deployment">
+    Select a connection in the left sidebar and connect to your MongoDB instance or Atlas cluster.
+  </Step>
+  <Step title="Select a collection">
+    Expand a database in the left sidebar and click a collection to open it.
+  </Step>
+  <Step title="Click the Validation tab">
+    In the collection workspace, click the **Validation** tab. Compass loads the current validation rules from the server and displays them in the editor.
+  </Step>
+</Steps>
+
+## Create a validation rule
+
+<Steps>
+  <Step title="Click Edit rules">
+    If the editor is read-only, click the **Edit rules** button to enable editing.
+  </Step>
+  <Step title="Set the validation action and level">
+    Use the **Validation Action** and **Validation Level** dropdowns at the top of the editor to configure how MongoDB handles documents that fail validation.
+  </Step>
+  <Step title="Write or edit the JSON Schema">
+    Enter your validation rules in the editor. Compass provides autocompletion for BSON types, operators, and field names.
+  </Step>
+  <Step title="Review the rules">
+    When you are satisfied with the rules, click **Apply**. Compass shows a confirmation dialog reminding you that the rules will be enforced on all inserts and updates.
+  </Step>
+  <Step title="Confirm and apply">
+    Click **Apply** in the confirmation dialog to save the rules to the collection.
+  </Step>
+</Steps>
+
+<Warning>
+  Applying validation rules with action set to `error` and level set to `strict` immediately affects all subsequent writes to the collection. Test your rules against sample data before applying them in production.
+</Warning>
+
+## Validation rule views
+
+<Tabs>
+  <Tab title="JSON Schema editor">
+    The Validation tab uses a code editor with syntax highlighting, autocompletion, and field name suggestions drawn from your collection's schema. Write rules directly in the `$jsonSchema` format:
+
+    ```json
+    {
+      "$jsonSchema": {
+        "bsonType": "object",
+        "required": ["name", "email"],
+        "properties": {
+          "name": { "bsonType": "string" },
+          "email": {
+            "bsonType": "string",
+            "pattern": "^.+@.+$"
+          }
+        }
+      }
+    }
+    ```
+
+    This rule requires `name` and `email` fields to be present on every document. The `email` field must also match the regular expression pattern for a basic email address.
+  </Tab>
+  <Tab title="Generate rules with AI">
+    If you have the AI assistant enabled, click **Generate rules** to have Compass analyze a sample of documents in the collection and propose a `$jsonSchema` rule that matches the observed structure. Review the generated rules before clicking **Apply** — the button is disabled while rules already exist in the editor.
+
+    <Note>
+      The **Generate rules** button is only available when the editor is empty. Clear existing rules before generating new ones.
+    </Note>
+  </Tab>
+</Tabs>
+
+## JSON Schema reference
+
+Compass validation rules use the `$jsonSchema` operator. The following table lists commonly used keywords:
+
+| Keyword | Description | Example value |
+|---|---|---|
+| `bsonType` | BSON type constraint | `"string"`, `"int"`, `"date"`, `"objectId"` |
+| `required` | Array of field names that must be present | `["name", "email"]` |
+| `properties` | Per-field sub-schemas | `{ "age": { "bsonType": "int" } }` |
+| `minimum` / `maximum` | Numeric range for `int` or `double` fields | `0`, `120` |
+| `minLength` / `maxLength` | String length constraints | `1`, `255` |
+| `pattern` | Regular expression the string must match | `"^[A-Z]{2}$"` |
+| `enum` | Allowed values for a field | `["active", "inactive", "pending"]` |
+
+### Example: required fields with type and enum constraints
+
+```json
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "required": ["name", "email", "status"],
+    "properties": {
+      "name": {
+        "bsonType": "string",
+        "minLength": 1
+      },
+      "email": {
+        "bsonType": "string",
+        "pattern": "^.+@.+$"
+      },
+      "status": {
+        "bsonType": "string",
+        "enum": ["active", "inactive", "pending"]
+      },
+      "age": {
+        "bsonType": "int",
+        "minimum": 0,
+        "maximum": 150
+      }
+    }
+  }
+}
+```
+
+## Sample documents
+
+After you define rules, Compass displays a preview of documents from your collection beneath the editor. Documents that pass validation are shown with a green indicator; documents that would fail are shown with a red indicator. This preview is updated when you change the rules, giving you immediate feedback before applying.
+
+<Tip>
+  Use `"validationLevel": "moderate"` when adding validation to an existing collection that may already contain documents that do not match your new rules. This protects new writes without blocking updates to already-invalid documents.
+</Tip>

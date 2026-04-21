@@ -1,0 +1,234 @@
+---
+title: 'Build and extend Compass with the plugin system'
+description: 'Learn how the Compass plugin system uses AppRegistry and registerCompassPlugin to build self-contained features with isolated state and service injection.'
+keywords: ['plugin', 'AppRegistry', 'registerCompassPlugin', 'activate', 'service locator', 'Redux store', 'compass plugin']
+---
+
+Compass is built as a collection of self-contained **plugins**, each with its own Redux store and lifecycle. This page explains how plugins are structured, how they communicate with each other through app registries, and how to create a new plugin package.
+
+## Concepts
+
+### Plugins vs components
+
+A Compass plugin differs from a regular React component in two ways:
+
+- Its state persists beyond the React component's lifetime, tied instead to the lifetime of an **app registry scope**.
+- It consumes **services** (such as the data service, logging, or telemetry) through a dependency injection mechanism rather than importing them directly.
+
+<Note>
+  Use a plugin instead of a plain component for any self-contained part of the application that needs to keep state across renders or requires access to Compass services.
+</Note>
+
+### App registries
+
+Compass uses two levels of app registry:
+
+- **Global app registry** — a per-browser-window singleton available to every plugin.
+- **Local app registry** — scoped to a single tab. A plugin's state lifetime is tied to the local app registry that contains it.
+
+App registries are event emitters. Plugins can listen to events on either registry to react to cross-plugin actions. New code should prefer React context APIs or exposed service methods over registry events where possible, since registry events are untyped.
+
+### Services and service locators
+
+Services such as `dataService`, `logger`, and `telemetry` are injected into a plugin's `activate` function via **service locators**. A service locator is a function created with `createServiceLocator` that looks up the service instance from the React context at the time the plugin activates.
+
+```typescript
+import { createServiceLocator } from '@mongodb-js/compass-app-registry';
+
+const ConnectionStorageContext = createContext<ConnectionStorage | null>(null);
+
+function useConnectionStorageContext(): ConnectionStorage {
+  const connectionStorage = useContext(ConnectionStorageContext);
+  if (!connectionStorage) {
+    throw new Error('ConnectionStorageProvider is required');
+  }
+  return connectionStorage;
+}
+
+export const ConnectionStorageProvider = ConnectionStorageContext.Provider;
+
+export const connectionStorageLocator = createServiceLocator(
+  useConnectionStorageContext,
+  'connectionStorageLocator'
+);
+```
+
+## Registering a plugin
+
+Use `registerCompassPlugin` to create a plugin component. You provide a name, a top-level React component, and an `activate` function that sets up the Redux store and subscribes to registry events.
+
+The `activate` function receives:
+
+1. The initial props passed to the plugin component.
+2. An object containing `globalAppRegistry`, `localAppRegistry`, and any services you declared.
+3. `ActivateHelpers` — utility methods for managing subscriptions and cleanup.
+
+```typescript
+import { registerCompassPlugin } from '@mongodb-js/compass-app-registry';
+
+const CreateCollectionPlugin = registerCompassPlugin({
+  name: 'CreateCollection',
+  component: CreateCollectionModal,
+  activate(opts, { globalAppRegistry }) {
+    const store = configureStore(/* ... */);
+
+    const openCreateCollectionModal = (ns: string) => {
+      store.dispatch(openModal(ns));
+    };
+
+    // The `on` helper registers the listener and automatically removes it
+    // when the plugin is deactivated.
+    globalAppRegistry.on('create-collection', openCreateCollectionModal);
+
+    return {
+      store,
+      deactivate() {
+        globalAppRegistry.removeEventListener(
+          'create-collection',
+          openCreateCollectionModal
+        );
+      },
+    };
+  },
+});
+```
+
+### Using ActivateHelpers
+
+The third argument to `activate` provides helpers that simplify event subscription and cleanup:
+
+```typescript
+const Plugin = registerCompassPlugin({
+  name: 'TestPlugin',
+  component: TestPluginComponent,
+  activate(props, services, { on, addCleanup, cleanup }) {
+    const store = configureStore();
+
+    // Automatically removes event listener when plugin is deactivated
+    on(services.localAppRegistry, 'some-event', () => {
+      store.dispatch(someAction());
+    });
+
+    // Register an arbitrary cleanup callback
+    addCleanup(() => {
+      store.dispatch(stopPolling());
+    });
+
+    return { store, deactivate: cleanup };
+  },
+});
+```
+
+## Real example: compass-aggregations
+
+The aggregations plugin shows a complete registration with multiple services:
+
+```typescript
+// packages/compass-aggregations/src/index.ts
+
+const CompassAggregationsPluginProvider = registerCompassPlugin(
+  {
+    name: 'CompassAggregations',
+    component: function AggregationsProvider({ children }) {
+      return React.createElement(React.Fragment, null, children);
+    },
+    activate: activateAggregationsPlugin,
+  },
+  {
+    dataService: dataServiceLocator,
+    workspaces: workspacesServiceLocator,
+    instance: mongoDBInstanceLocator,
+    preferences: preferencesLocator,
+    logger: createLoggerLocator('COMPASS-AGGREGATIONS-UI'),
+    track: telemetryLocator,
+    atlasAiService: atlasAiServiceLocator,
+    pipelineStorage: pipelineStorageLocator,
+    connectionInfoRef: connectionInfoRefLocator,
+    collection: collectionModelLocator,
+    connectionScopedAppRegistry:
+      connectionScopedAppRegistryLocator<'open-export'>,
+  }
+);
+```
+
+Inside `activateAggregationsPlugin`, the store subscribes to registry events using the `on` helper:
+
+```typescript
+// packages/compass-aggregations/src/stores/store.ts
+
+export function activateAggregationsPlugin(
+  options: ConfigureStoreOptions,
+  { dataService, localAppRegistry, globalAppRegistry, ...services }: AggregationsPluginServices,
+  { on, cleanup, addCleanup }: ActivateHelpers
+) {
+  const store = createStore(reducer, initialState, applyMiddleware(thunk));
+
+  // Listen for a query generated elsewhere to populate the pipeline
+  on(localAppRegistry, 'generate-aggregation-from-query', (data) => {
+    store.dispatch(generateAggregationFromQuery(data));
+  });
+
+  // Refresh documents when another part of the app signals a data refresh
+  on(globalAppRegistry, 'refresh-data', () => {
+    store.dispatch(refreshInputDocuments());
+  });
+
+  // Re-fetch documents after an import completes
+  on(globalAppRegistry, 'import-finished', ({ ns }, { connectionId } = {}) => {
+    const { namespace } = store.getState();
+    if (connectionId === connectionInfoRef.current.id && ns === namespace) {
+      store.dispatch(refreshInputDocuments());
+    }
+  });
+
+  return { store, deactivate: cleanup };
+}
+```
+
+## Connecting components to the store
+
+Inside a plugin, use `connect` from `react-redux` to pass store state to components as props. Do not use `useSelector` or `useDispatch` inside feature module components — `connect` keeps them presentational and independently testable.
+
+```typescript
+import { connect } from 'react-redux';
+
+// ✅ Correct: presentational component connected via `connect`
+const MyComponent = ({ items }: { items: Item[] }) => {
+  return <ul>{items.map((item) => <li key={item.id}>{item.name}</li>)}</ul>;
+};
+
+export default connect((state: RootState) => ({
+  items: state.items,
+}))(MyComponent);
+```
+
+## Testing plugins with mock services
+
+`registerCompassPlugin` returns a component with a `withMockServices` method. Use it in tests to inject fake service implementations without setting up providers:
+
+```tsx
+import {
+  render,
+  screen,
+  waitFor,
+} from '@mongodb-js/testing-library-compass';
+
+const PluginWithMockServices = WorkspacesPlugin.withMockServices(
+  {
+    dataService: sinon.stub(),
+  },
+  { disableChildPluginRendering: true }
+);
+
+render(<PluginWithMockServices />);
+```
+
+## Creating a new plugin package
+
+Use the `create-workspace` script to scaffold a new package with all standard configs, npm scripts, and monorepo wiring in place:
+
+```bash
+npm run create-workspace [workspace-name]
+```
+
+This sets up TypeScript configuration, webpack configuration, ESLint, Prettier, Mocha test settings, and the standard `npm run compile`, `npm run test`, and `npm run check` scripts aligned with the rest of the monorepo.

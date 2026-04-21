@@ -1,0 +1,102 @@
+---
+title: "Manage global sharding with Compass Global Writes"
+description: "Use the Compass Global Writes tab to configure compound shard keys, view zone mappings, and manage geo-sharded collections on Atlas global clusters."
+keywords: ["global writes", "zone sharding", "shard key", "geographic zones", "Atlas global cluster", "geo-sharding", "compound shard key"]
+---
+
+The **Global Writes** tab in Compass lets you configure and monitor geo-sharding for collections on MongoDB Atlas Global Clusters. You can define a compound shard key made up of a `location` field and a second field of your choosing, view the zone-to-location mapping that controls where data lives, and check the sharding status of a collection. This page explains each state and how to use Global Writes in Compass.
+
+<Note>
+  Global Writes is only available for collections on **MongoDB Atlas Global Clusters**. This feature is not available for self-hosted MongoDB deployments or non-global Atlas clusters. If you do not see the **Global Writes** tab, your connection does not support this feature.
+</Note>
+
+## Open the Global Writes tab
+
+<Steps>
+  <Step title="Connect to an Atlas Global Cluster">
+    In Compass, use a connection string for your Atlas Global Cluster. After connecting, expand the database in the left sidebar.
+  </Step>
+  <Step title="Open a collection">
+    Click the collection you want to manage to open it in the workspace.
+  </Step>
+  <Step title="Click the Global Writes tab">
+    In the collection workspace, click the **Global Writes** tab. Compass loads the current sharding status from Atlas.
+  </Step>
+</Steps>
+
+## Sharding statuses
+
+The Global Writes tab displays one of the following states depending on the collection's configuration:
+
+| Status | Description |
+|---|---|
+| **Unsharded** | The collection is not geo-sharded. You can configure a shard key from this state. |
+| **Sharding** | Atlas is in the process of sharding the collection. This may take several minutes. |
+| **Shard key correct** | The collection is sharded with a valid compound shard key. Zone mappings and example commands are shown. |
+| **Shard key invalid** | The shard key's first field is not a valid `location` field, or the shard key is not compound. |
+| **Shard key mismatch** | The first field is a valid location key, but the second field does not match the managed namespace configuration. |
+| **Sharding error** | An error occurred during the sharding process. |
+| **Incomplete sharding setup** | A shard key exists but the namespace is not managed, which can happen when a previously sharded collection is unmanaged. |
+
+## Configure a shard key
+
+When the collection is in the **Unsharded** state, the Global Writes tab shows the shard key configuration form.
+
+<Steps>
+  <Step title="Review the requirements">
+    All documents in the collection must contain both the `location` field (an ISO country or subdivision code) and the second shard key field you choose. The second field must be well-distributed and immutable, and its value cannot be an array.
+  </Step>
+  <Step title="Choose the second shard key field">
+    In the **Second shard key field** dropdown, select or type the name of the field to use as the second component of the compound shard key. Compass suggests fields from the collection's schema.
+  </Step>
+  <Step title="Configure advanced options (optional)">
+    Expand **Advanced Shard Key Configuration** to choose one of the following options:
+
+    - **Default** — standard range-based shard key
+    - **Use unique index as the shard key** — enforces uniqueness on the shard key across the collection
+    - **Use hashed index as the shard key** — hashes the second field to improve distribution; optionally enable **Pre-split data** and specify the number of initial chunks per shard
+  </Step>
+  <Step title="Submit the shard key">
+    Click **Shard Collection**. Atlas begins the sharding process. The tab transitions to the **Sharding** state while the operation completes.
+  </Step>
+</Steps>
+
+<Warning>
+  Once you shard a collection, it cannot be unsharded. Verify your shard key choice before submitting. An incorrect shard key can cause uneven data distribution and cannot be changed without re-sharding.
+</Warning>
+
+## View zone mappings
+
+When the collection is in the **Shard key correct** state, the Global Writes tab shows:
+
+- The current compound shard key (for example, `{ location: 1, userId: 1 }`)
+- Example insert commands that include both shard key fields
+- A searchable **Zone Mapping** table showing all geographic zones and the locations assigned to each zone
+
+The zone mapping table lists each location by name and ISO code, grouped by country. Use the search box above the table to filter by location name.
+
+### Zone mapping table columns
+
+| Column | Description |
+|---|---|
+| **Location Name** | The human-readable location name with its ISO code in parentheses |
+| **Zone** | The zone name followed by the Atlas region locations assigned to that zone |
+
+<Tip>
+  Expand a country row in the zone mapping table to see its subdivisions (states or provinces) and their individual zone assignments.
+</Tip>
+
+## Unmanage a collection
+
+If you no longer want Atlas to manage global writes distribution for a collection, you can remove the managed namespace configuration from the **Shard key correct** view.
+
+<Steps>
+  <Step title="Scroll to the Unmanage section">
+    In the **Shard key correct** view, scroll down to the **Unmanage this collection** section at the bottom of the tab.
+  </Step>
+  <Step title="Click Unmanage collection">
+    Click **Unmanage collection**. Atlas removes the managed namespace configuration.
+  </Step>
+</Steps>
+
+After unmanaging, the collection transitions to the **Incomplete sharding setup** state because the shard key still exists but the collection is no longer managed. Documents will no longer be distributed across shards according to geographic zones.

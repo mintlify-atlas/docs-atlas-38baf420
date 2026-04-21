@@ -1,0 +1,132 @@
+---
+title: "Import and export Compass connection configurations"
+description: "Export saved Compass connections to a JSON file for backup or team sharing, and import connections from a file to restore or distribute them across machines."
+keywords: ["compass import connections", "export connections", "connection backup", "share connections", "passphrase encryption"]
+---
+
+Compass can export your saved connections to a JSON file and import connections from a previously exported file. This is useful for backing up your connection list, migrating to a new machine, or sharing a standard set of connections with your team.
+
+<Warning>
+  Exported connection files may contain sensitive information such as usernames, passwords, and access tokens. Treat exported files as you would any credential file—store them securely and avoid committing them to source control or sending them over unencrypted channels.
+</Warning>
+
+## Exported file format
+
+Exported files use the EJSON format (a JSON-compatible superset that preserves BSON types). Each file has the following structure:
+
+```json
+{
+  "type": "Compass Connections",
+  "version": 1,
+  "connections": [
+    {
+      "id": "a1b2c3d4-...",
+      "connectionOptions": {
+        "connectionString": "mongodb+srv://cluster0.example.mongodb.net/"
+      },
+      "favorite": {
+        "name": "Production Atlas",
+        "color": "color2"
+      },
+      "savedConnectionType": "favorite"
+    }
+  ]
+}
+```
+
+The `type` field must be `"Compass Connections"` and `version` must be `1` for Compass to accept the file on import.
+
+## Export connections
+
+<Steps>
+  <Step title="Open the export dialog">
+    From the Compass application menu, select **Connection** > **Export saved connections**. The **Export saved connections** dialog opens.
+  </Step>
+  <Step title="Select connections to export">
+    The dialog lists all your saved connections. Check the connections you want to include in the export file. You must select at least one connection before you can proceed.
+  </Step>
+  <Step title="Choose a target file">
+    Click **Target File** and use the file picker to choose where to save the exported file. The file is saved with a `.json` extension.
+  </Step>
+  <Step title="Choose how to handle secrets">
+    You have two options for handling passwords, access tokens, and other connection secrets:
+
+    **Option A — Remove secrets**: Check **Remove Secrets** to omit all sensitive values from the export. The resulting file can be shared safely, but recipients will need to enter their own credentials after importing.
+
+    **Option B — Encrypt secrets with a passphrase**: Leave **Remove Secrets** unchecked and enter a passphrase in the **Encryption Password** field. Compass encrypts all secrets using that passphrase before writing them to the file. Recipients must supply the same passphrase when importing.
+
+    <Note>
+      You cannot both remove secrets and specify a passphrase at the same time. If **Remove Secrets** is checked, the **Encryption Password** field is disabled.
+    </Note>
+
+    <Note>
+      If the **Protect Connection String Secrets** preference is enabled in **Settings**, the **Remove Secrets** checkbox is checked and locked. You cannot export secrets while that preference is active.
+    </Note>
+  </Step>
+  <Step title="Export">
+    Click **Export**. Compass writes the selected connections to the target file. A success notification confirms the export completed.
+  </Step>
+</Steps>
+
+## Import connections
+
+<Steps>
+  <Step title="Open the import dialog">
+    From the Compass application menu, select **Connection** > **Import saved connections**. The **Import saved connections** dialog opens.
+  </Step>
+  <Step title="Select the source file">
+    Click **Source File** and select the `.json` file you want to import. Compass reads the file and displays the list of connections it contains.
+  </Step>
+  <Step title="Enter the decryption password if required">
+    If the file was exported with an encryption passphrase, Compass prompts you to enter the **Decryption Password**. The connection list does not populate until you supply the correct passphrase.
+
+    If the file was exported with **Remove Secrets** enabled, no passphrase is required.
+  </Step>
+  <Step title="Select connections to import">
+    Once Compass reads the file, the connection list appears. Select the connections you want to add to Compass. Connections that already exist in your Compass instance are marked with an **Existing Connection** badge.
+
+    <Warning>
+      Importing a connection that matches an existing one will overwrite the existing connection. Review the **Existing Connection** badges before confirming to avoid losing customizations such as name or color.
+    </Warning>
+  </Step>
+  <Step title="Import">
+    Click **Import**. Compass adds the selected connections to your saved connections list. A success notification confirms that new connections have been added. The imported connections are immediately available in the sidebar.
+  </Step>
+</Steps>
+
+## Import and export from the command line
+
+You can also import and export connections without opening the Compass GUI by using command-line flags. This is useful for automation and scripting.
+
+**Export from the command line:**
+
+```bash
+mongodb-compass --export-connections=/path/to/output.json
+mongodb-compass --export-connections=/path/to/output.json --passphrase="your-passphrase"
+```
+
+**Import from the command line:**
+
+```bash
+mongodb-compass --import-connections=/path/to/connections.json
+mongodb-compass --import-connections=/path/to/connections.json --passphrase="your-passphrase"
+```
+
+Use `--passphrase` with both `--export-connections` and `--import-connections` to encrypt or decrypt secrets respectively.
+
+## Security considerations
+
+- **Passphrases**: Compass uses AES-256-GCM encryption to protect secrets when a passphrase is provided. The passphrase is not stored in the file; you must communicate it to recipients separately via a secure channel.
+- **Unencrypted files**: If you export without a passphrase and without removing secrets, connection strings including embedded credentials are written in plaintext to the JSON file.
+- **Access control**: Restrict read access on exported files to authorized users only. On Unix-like systems, consider running `chmod 600 connections.json` on the exported file.
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Save and organize connections" icon="bookmark" href="/connections/manage">
+    Create, edit, favorite, and delete connections in the Compass sidebar.
+  </Card>
+  <Card title="Configure settings" icon="gear" href="/settings">
+    Control connection string protection and other global Compass preferences.
+  </Card>
+</CardGroup>

@@ -1,0 +1,151 @@
+---
+title: "Connect to MongoDB with Compass"
+description: "Connect Compass to any MongoDB deployment using a connection string or the visual form. Covers Atlas clusters, local instances, and replica sets."
+keywords: ["mongodb compass connect", "connection string compass", "mongodb+srv compass", "connect atlas compass"]
+---
+
+MongoDB Compass connects to any MongoDB deployment — a local `mongod` process, a replica set, a sharded cluster, or an Atlas cluster. This page covers the two ways to connect: pasting a connection string directly, or filling in the visual connection form. You can also save connections for quick access later.
+
+## Before you start
+
+Make sure you have:
+
+- [MongoDB Compass installed](/installation) on your machine.
+- A running MongoDB instance, or an Atlas cluster connection string.
+
+## Connection string format
+
+Compass supports two URI schemes:
+
+```
+mongodb://[username:password@]host[:port][/database][?options]
+```
+
+```
+mongodb+srv://[username:password@]host[/database][?options]
+```
+
+Use `mongodb://` for direct connections to a `mongod` or `mongos` process. Use `mongodb+srv://` for Atlas clusters and any deployment that publishes SRV DNS records — the driver resolves the host list and TLS settings automatically from DNS.
+
+Examples:
+
+```
+mongodb://localhost:27017
+mongodb://alice:s3cr3t@10.0.0.1:27017/admin
+mongodb+srv://alice:s3cr3t@cluster0.abc12.mongodb.net/myDatabase
+```
+
+<Note>
+  Connection strings can contain usernames and passwords. Avoid committing them to version control or sharing them in plaintext. Compass masks passwords in the URI field by default — you must toggle **Edit Connection String** to reveal the stored value.
+</Note>
+
+## Connect to MongoDB
+
+<Tabs>
+  <Tab title="Connection string">
+    <Steps>
+      <Step title="Open the connection screen">
+        Launch Compass. The connection screen appears by default. If you have existing connections, click **Add new connection** in the sidebar.
+      </Step>
+
+      <Step title="Paste your connection string">
+        Click inside the **URI** text area and paste your connection string. Compass validates the string as you type and shows an error banner if the format is invalid.
+
+        For Atlas clusters, copy the connection string from the **Atlas UI** under **Database > Connect > Compass** and paste it directly into the field.
+      </Step>
+
+      <Step title="Enter your password (if needed)">
+        If your connection string contains a placeholder password (Atlas shows `<password>`), enable the **Edit Connection String** toggle and replace the placeholder with your actual password.
+      </Step>
+
+      <Step title="Connect">
+        Click **Connect**. Compass establishes the connection and opens the home screen showing your databases in the left sidebar.
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="Visual form">
+    <Steps>
+      <Step title="Open the connection screen">
+        Launch Compass. The connection screen appears by default. If you have existing connections, click **Add new connection** in the sidebar.
+      </Step>
+
+      <Step title="Fill in the General tab">
+        In the **Advanced Connection Options** section, open the **General** tab. Enter:
+
+        - **Host** — the hostname or IP address of your MongoDB server (default: `localhost`).
+        - **Port** — the port your server listens on (default: `27017`).
+        - **Scheme** — choose `mongodb://` for direct connections or `mongodb+srv://` for SRV-based connections.
+      </Step>
+
+      <Step title="Configure authentication">
+        Open the **Authentication** tab and choose your authentication method:
+
+        - **Username / Password** — Standard SCRAM authentication. Enter your username and password and select the authentication database (usually `admin`).
+        - **X.509** — Certificate-based authentication. Provide your client certificate file.
+        - **Kerberos** — Enter your Kerberos principal. Optionally provide a password if your environment requires it.
+        - **LDAP** — Enter your LDAP username and password.
+        - **AWS IAM** — Provide your AWS access key, secret key, and optional session token.
+        - **OIDC** — Use OpenID Connect device authorization flow.
+        - **None** — Connect without credentials (only suitable for instances with no auth configured).
+      </Step>
+
+      <Step title="Configure TLS/SSL (if required)">
+        Open the **TLS/SSL** tab. For Atlas connections TLS is required and Compass enables it automatically. For self-hosted deployments, toggle TLS on and supply your CA file, client certificate, and key file as needed.
+      </Step>
+
+      <Step title="Configure a proxy or SSH tunnel (if required)">
+        Open the **Proxy/SSH** tab if you need to route your connection through an SSH bastion host or a SOCKS5 proxy. Enter the SSH host, port, username, and either a password or private key file.
+      </Step>
+
+      <Step title="Connect">
+        Click **Connect**. Compass builds a connection string from your inputs, connects to the server, and opens the database list in the sidebar.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Save and name connections
+
+After entering your connection details, you can save the connection before or after connecting so you can reuse it quickly.
+
+To save a connection:
+
+1. In the connection form, expand the personalization section below the URI field (if it is not already visible).
+2. Enter a **Name** for the connection — for example, `Atlas Production` or `Local Dev`.
+3. Optionally choose a **Color** to visually distinguish connections in the sidebar.
+4. Check **Favorite this connection** to pin it to the top of your connections list.
+5. Click **Save** or **Save & Connect**.
+
+Saved connections appear in the left sidebar. Click any saved connection to open its form, then click **Connect** to reconnect.
+
+<Tip>
+  You can import and export your saved connections from **Settings > Import/Export Connections**. This makes it easy to share a connection list with teammates or move connections to a new machine.
+</Tip>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Connection timed out">
+    Check that your MongoDB server is running and reachable from your machine. If you are connecting to Atlas, confirm that your current IP address is in the **Network Access** allowlist in the Atlas UI. For local connections, verify the port is not blocked by a firewall.
+  </Accordion>
+
+  <Accordion title="Authentication failed">
+    Confirm your username and password are correct and that you are authenticating against the right database (usually `admin` for the default user). For Atlas, the database user is separate from your Atlas account — create or verify it under **Database Access** in the Atlas UI.
+  </Accordion>
+
+  <Accordion title="Invalid connection string">
+    Compass validates the URI as you type and shows an error if the format is wrong. Common mistakes include missing the `://` after the scheme, or special characters in passwords that must be percent-encoded (for example, `@` becomes `%40`). Using the visual form avoids encoding issues entirely.
+  </Accordion>
+</AccordionGroup>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Work with documents" icon="file-lines" href="/documents/crud">
+    Insert, edit, filter, and delete documents after connecting to a collection.
+  </Card>
+  <Card title="Build aggregation pipelines" icon="sitemap" href="/aggregations/pipeline-builder">
+    Compose multi-stage pipelines visually with live result previews.
+  </Card>
+</CardGroup>

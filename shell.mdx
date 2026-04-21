@@ -1,0 +1,125 @@
+---
+title: "Run mongosh commands from the Compass shell"
+description: "Use the embedded mongosh shell at the bottom of the Compass window to run any MongoDB Shell command against your current connection without switching tools."
+keywords: ["shell", "mongosh", "MongoDB Shell", "MONGOSH", "embedded shell", "command line", "mongosh commands"]
+---
+
+Compass includes an embedded [MongoDB Shell (mongosh)](https://www.mongodb.com/docs/mongodb-shell/) accessible at the bottom of every connection window. The shell is a full mongosh instance connected to the same deployment as your current Compass session, so you can run any command that mongosh supports — without opening a separate terminal. This page explains how to open the shell, run commands, and use keyboard shortcuts.
+
+## Open the shell
+
+<Steps>
+  <Step title="Connect to a deployment">
+    Select a saved connection or enter a connection string in the Compass connection screen. After connecting, the **>_MONGOSH** bar appears at the bottom of the window.
+  </Step>
+  <Step title="Expand the shell panel">
+    Click the **>_MONGOSH** bar at the bottom of the window, or press `Ctrl+`` ` (backtick) to toggle the shell open and closed.
+  </Step>
+  <Step title="Wait for the shell to initialize">
+    The shell connects to your deployment and displays the mongosh version and prompt. You are ready to type commands.
+  </Step>
+</Steps>
+
+<Note>
+  If the shell panel is not visible, check that the shell is enabled. Open **Settings** (`Ctrl+,` / `Cmd+,`) and verify that **Enable MongoDB Shell** is turned on under **General**.
+</Note>
+
+## Run commands
+
+The shell supports the full mongosh API. Type a command at the prompt and press `Enter` to run it. Output is displayed directly in the shell panel.
+
+### Common commands
+
+```javascript
+// Inspect the current database
+db
+
+// List all collections in the current database
+db.getCollectionNames()
+
+// Find a single document in a collection
+db.orders.findOne()
+
+// Count documents matching a filter
+db.orders.countDocuments({ status: "shipped" })
+
+// Show database statistics
+db.stats()
+
+// Create an index on a field
+db.products.createIndex({ category: 1 })
+
+// Drop an index by name
+db.products.dropIndex("category_1")
+
+// Run an aggregation pipeline
+db.orders.aggregate([
+  { $match: { status: "shipped" } },
+  { $group: { _id: "$customerId", total: { $sum: "$amount" } } },
+  { $sort: { total: -1 } }
+])
+```
+
+### Switch databases
+
+```javascript
+use myDatabase
+```
+
+After running `use myDatabase`, all subsequent `db.*` commands operate against `myDatabase`.
+
+## Multi-line input
+
+You can write multi-line commands in the shell. Press `Shift+Enter` to add a new line without executing. Press `Enter` on an incomplete expression (such as an unclosed bracket) and the shell automatically waits for more input.
+
+## Keyboard shortcuts
+
+The shell supports the following keyboard shortcuts:
+
+| Key | Action |
+|---|---|
+| `Ctrl+A` | Move cursor to beginning of line |
+| `Ctrl+E` | Move cursor to end of line |
+| `Ctrl+B` | Move cursor backward one character |
+| `Ctrl+F` | Move cursor forward one character |
+| `Ctrl+C` | Stop the currently running command |
+| `Ctrl+D` | Delete the next character |
+| `Ctrl+H` | Delete the previous character (backspace) |
+| `Ctrl+U` | Convert the current line to uppercase |
+| `Ctrl+T` | Swap the last two characters before the cursor |
+| `Ctrl+L` (or `Cmd+L`) | Clear the shell screen |
+| `Arrow Up` | Cycle backwards through command history |
+| `Arrow Down` | Cycle forwards through command history |
+
+The shell stores up to 1,000 history entries across Compass sessions.
+
+## View shell information
+
+Click the **info icon** (circle with an i) in the top-right corner of the expanded shell panel to open the shell information modal. This modal shows:
+
+- The current mongosh version
+- The full keyboard shortcuts reference table
+
+## Shell output
+
+The shell displays up to 1,000 output entries. Older output scrolls out of view but the history is preserved as long as the tab is open. To clear the visible output, run `cls` or press `Ctrl+L`.
+
+<Tip>
+  The shell tab is preserved when you switch between collection tabs in Compass. If a long-running command is still executing when you navigate away, the shell header bar shows a spinner labeled **Command in progress…** so you know it is still running in the background.
+</Tip>
+
+## Enable or disable the shell
+
+If the shell is disabled by your organization's Compass configuration or by your own settings, a banner appears in the shell area with a link to the settings reference. To re-enable it:
+
+<Steps>
+  <Step title="Open settings">
+    Press `Ctrl+,` (`Cmd+,` on macOS) to open Compass settings.
+  </Step>
+  <Step title="Enable the shell">
+    Navigate to **General** and enable the **Enable MongoDB Shell** toggle.
+  </Step>
+  <Step title="Save and reopen">
+    Click **Save**. The shell panel becomes available in the bottom bar.
+  </Step>
+</Steps>

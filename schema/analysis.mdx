@@ -1,0 +1,112 @@
+---
+title: "Analyze and visualize collection schemas in Compass"
+description: "Learn how to use the Compass Schema tab to sample documents, visualize field types and value distributions, explore geodata, and assess data quality."
+keywords: ["schema", "analysis", "sampling", "field types", "compass", "schema tab", "data quality"]
+---
+
+The **Schema** tab in MongoDB Compass lets you understand the structure and contents of a collection without writing queries or scanning every document manually. Compass samples a random subset of documents and computes per-field statistics—type distributions, value ranges, and null/missing percentages—displayed as interactive charts. This page explains how sampling works, how to read the schema visualization, and how to use geographic overlays.
+
+## How sampling works
+
+When you click **Analyze Schema**, Compass runs an aggregation against the collection that randomly selects up to **1,000 documents** by default. The sample is drawn using the `$sample` aggregation stage combined with any filter you have set in the query bar.
+
+<Note>
+Because schema analysis operates on a sample, the results are an approximation of the full collection's structure. For large collections with millions of documents, 1,000 samples may not surface rare fields or infrequently occurring types. Apply a targeted filter to analyze a specific subset, or increase the sample size via the query bar's **Limit** option before running analysis.
+</Note>
+
+The analysis aborts with an error if:
+- The operation exceeds the `maxTimeMS` limit (MongoDB error code 50 — `MaxTimeMSExpired`).
+- The number of unique field paths in the sample is extremely large (high-complexity schema error).
+
+You can click **Stop** during analysis to cancel the operation at any time.
+
+## Run schema analysis
+
+<Steps>
+  <Step title="Navigate to the Schema tab">
+    Open a collection in Compass and click the **Schema** tab in the collection workspace header.
+  </Step>
+  <Step title="Optionally apply a filter">
+    Use the query bar at the top of the tab to scope the analysis to a specific subset of documents. For example, to analyze only documents from a particular time range:
+
+    ```javascript
+    { createdAt: { $gte: ISODate("2024-01-01"), $lt: ISODate("2025-01-01") } }
+    ```
+
+    Leave the filter empty (`{}`) to sample from the entire collection.
+  </Step>
+  <Step title="Click Analyze Schema">
+    Click the **Analyze Schema** button. Compass begins sampling documents and computing field statistics. A progress loader appears during analysis. For large collections the sampling step typically takes only a few seconds.
+  </Step>
+  <Step title="Review the results">
+    After analysis completes, the Schema tab displays one row per field found in the sampled documents. Each row shows the field name, its detected BSON types, and minichart visualizations for the value distribution.
+  </Step>
+</Steps>
+
+## Reading the schema visualization
+
+Each field in the schema output includes:
+
+### Type distribution
+
+If a field stores values of more than one BSON type across the sampled documents (a "polymorphic" field), a horizontal bar appears showing the proportion of each type. For example, a field that is a `String` in 80% of documents and `null` in 20% shows two colored segments.
+
+Common BSON types you will see:
+- `String`, `Int32`, `Int64`, `Double`, `Decimal128`
+- `Date`
+- `Boolean`
+- `ObjectId`
+- `Array`, `Object` (embedded document)
+- `Null`
+
+### Null and missing percentages
+
+Fields that are absent from some documents appear with a "missing" percentage alongside the type distribution. This is distinct from fields that are explicitly set to `null`. A high missing percentage often indicates an optional field or an inconsistently populated field, which may affect index efficiency.
+
+### Value distribution charts (minicharts)
+
+- **Numeric fields** — a histogram showing the distribution of values across the range observed in the sample.
+- **String fields with low cardinality** — a frequency bar chart showing the most common values and how often each appears.
+- **String fields with high cardinality** — a unique-values indicator showing that most values are distinct.
+- **Date fields** — a histogram bucketed by hour, day of week, or month depending on the range of values.
+- **Boolean fields** — two bars showing the count of `true` and `false` values.
+- **Array fields** — statistics on array length distribution.
+
+Click any bar in a minichart to highlight that value range and add it as a filter in the query bar.
+
+## Geographic visualization
+
+Fields that contain valid GeoJSON `Point` coordinates (stored as `[longitude, latitude]`) are rendered as an interactive map overlay using Leaflet. Points from all sampled documents are plotted on the map.
+
+You can draw shapes directly on the map to build a geographic filter:
+- **Circle** — click and drag to draw a circular region.
+- **Polygon** — click multiple points to define a polygon boundary.
+
+After drawing a shape, Compass generates a `$geoWithin` filter and appends it to the query bar so you can run it against the collection from the Documents tab. Polygons use `$geoWithin: { $geometry: ... }` and circles use `$geoWithin: { $centerSphere: ... }`.
+
+<Tip>
+Geographic visualization requires that coordinates are stored as a two-element array `[longitude, latitude]` or as a GeoJSON object with a `type` of `"Point"`. Fields stored in other formats (such as separate `lat` and `lon` fields) are not automatically visualized as maps.
+</Tip>
+
+## Export the schema
+
+If the schema export feature is enabled in your Compass build, the **Export Schema** button in the Schema tab toolbar lets you download the inferred schema as a JSON Schema document. The exported file is compatible with MongoDB's `$jsonSchema` validator and can be used as a starting point for collection-level validation rules.
+
+## Using schema analysis to assess data quality
+
+Schema analysis is particularly effective for identifying data quality issues:
+
+<AccordionGroup>
+  <Accordion title="Spotting inconsistent types">
+    If a field shows multiple BSON types—for example, `String` and `Int32` on the same field—documents were likely written by different application versions or data migration scripts that disagreed on the field's type. This can cause queries with type-sensitive operators (such as `$gt` on a numeric field) to silently miss documents stored as strings.
+  </Accordion>
+  <Accordion title="Identifying sparse fields">
+    A high "missing" percentage on a field you expect to be universally present may indicate a schema migration that did not back-fill existing documents, or application code that fails to write the field under certain conditions.
+  </Accordion>
+  <Accordion title="Finding unexpected null values">
+    A field with a high `Null` proportion alongside other types may indicate that application code writes `null` instead of omitting the field. Depending on your query patterns, this can cause index size to increase unnecessarily.
+  </Accordion>
+  <Accordion title="Validating date ranges">
+    The date minichart quickly reveals outliers—documents with dates far in the past or future that may indicate clock skew, data import errors, or incorrectly formatted timestamps.
+  </Accordion>
+</AccordionGroup>

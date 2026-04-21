@@ -1,0 +1,133 @@
+---
+title: "Install MongoDB Compass on macOS, Windows, and Linux"
+description: "Download and install MongoDB Compass on your operating system. Covers all three distributions and instructions for building from source."
+keywords: ["install mongodb compass", "download compass", "compass setup", "compass build from source"]
+---
+
+MongoDB Compass is available as a prebuilt installer for macOS, Windows, and Linux, and can also be built from source. This page walks you through downloading the right distribution and getting Compass running on your machine.
+
+## Choose a distribution
+
+Compass ships in three editions. Download from the [Compass compare page](https://www.mongodb.com/products/compass/compare).
+
+<Note>
+  **Which distribution should you use?**
+
+  - **MongoDB Compass** — The full-featured edition. Use this for day-to-day development and administration work.
+  - **MongoDB Compass Readonly** — Disables all write operations. Use this when you need to browse production data without any risk of modifying it.
+  - **MongoDB Compass Isolated Edition** — Makes no network connections other than to your MongoDB server. Use this in air-gapped or high-security environments where outbound traffic must be strictly controlled.
+</Note>
+
+## Install on your operating system
+
+<Steps>
+  <Step title="Download the installer">
+    Go to [mongodb.com/products/compass/compare](https://www.mongodb.com/products/compass/compare) and download the installer for your operating system and preferred distribution.
+
+    <Tabs>
+      <Tab title="macOS">
+        Download the `.dmg` file. Once downloaded, open the disk image and drag **MongoDB Compass** into your **Applications** folder.
+
+        Compass supports macOS on both Intel (x64) and Apple Silicon (arm64) architectures. Make sure you download the correct build for your Mac.
+      </Tab>
+      <Tab title="Windows">
+        Download the `.exe` installer. Run it and follow the setup wizard. Compass will be installed under `%LOCALAPPDATA%\MongoDBCompass` and added to your Start menu.
+
+        If you need a system-wide install for all users, run the installer as Administrator.
+      </Tab>
+      <Tab title="Linux">
+        Download either the `.deb` package (Debian/Ubuntu) or the `.rpm` package (RHEL/Fedora/SUSE).
+
+        Install the `.deb` package:
+
+        ```bash
+        sudo dpkg -i mongodb-compass_*.deb
+        ```
+
+        Install the `.rpm` package:
+
+        ```bash
+        sudo rpm -i mongodb-compass-*.rpm
+        ```
+
+        Compass will appear in your desktop application launcher after installation.
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step title="Launch Compass">
+    Open Compass from your application launcher or Start menu. On first launch, you will see the connection screen where you can enter a connection string or configure a connection using the visual form.
+  </Step>
+
+  <Step title="Connect to MongoDB">
+    Paste your connection string or fill in the visual form and click **Connect**. See [Connect to MongoDB](/connect) for a full walkthrough.
+  </Step>
+</Steps>
+
+## Build from source
+
+If you want to run the latest development version or contribute to Compass, you can build it from the source repository.
+
+**System requirements:**
+
+- Node.js `>=22`
+- npm `>=10`
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/mongodb-js/compass.git
+    cd compass
+    ```
+  </Step>
+
+  <Step title="Install dependencies and compile packages">
+    Run the bootstrap script. This installs all workspace dependencies and compiles every package in the monorepo.
+
+    ```bash
+    npm run bootstrap
+    ```
+
+    Bootstrap can take several minutes on first run.
+  </Step>
+
+  <Step title="Start Compass in development mode">
+    ```bash
+    npm run start
+    ```
+
+    Compass opens in a development window. Webpack watches for file changes and hot-reloads most UI code automatically.
+
+    To run the browser-based version instead:
+
+    ```bash
+    npm run start-web
+    ```
+  </Step>
+
+  <Step title="Build a packaged installer (optional)">
+    To produce a distributable installer, set `HADRON_DISTRIBUTION` and run the package script:
+
+    ```bash
+    HADRON_DISTRIBUTION='compass' npm run package-compass
+    ```
+
+    Available distribution values are `compass`, `compass-readonly`, and `compass-isolated`. To skip creating the installer file and only produce the app bundle, set `HADRON_SKIP_INSTALLER=true`:
+
+    ```bash
+    HADRON_SKIP_INSTALLER=true HADRON_DISTRIBUTION='compass' npm run package-compass
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+  If you run into `Module did not self-register` errors after switching between running tests and launching the Electron app, rebuild native modules for the correct runtime. Run `npm run electron-rebuild` before starting Compass, or `npm run node-rebuild` before running tests.
+</Tip>
+
+## Next steps
+
+Once Compass is installed and running, connect to your first MongoDB instance:
+
+<Card title="Connect to MongoDB" icon="plug" href="/connect">
+  Learn how to connect using a connection string or the visual connection form.
+</Card>

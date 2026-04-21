@@ -1,0 +1,58 @@
+---
+title: "MongoDB Compass: Visual GUI for MongoDB databases"
+description: "MongoDB Compass is the official open-source desktop GUI for MongoDB, available on macOS, Windows, and Linux. Explore and manage your data visually."
+keywords: ["mongodb compass", "mongodb gui", "mongodb desktop app", "compass introduction"]
+---
+
+MongoDB Compass is the official open-source desktop application for MongoDB, built on Electron and available for macOS, Windows, and Linux. This page introduces what Compass is, what you can do with it, and the three distribution editions available.
+
+## What is Compass?
+
+Compass gives you a point-and-click interface for every common MongoDB operation. Instead of writing shell commands, you interact with your data through a graphical interface that reflects the full structure of your databases and collections in real time.
+
+Compass is published under the [Server Side Public License (SSPL)](https://github.com/mongodb-js/compass/blob/main/LICENSE) and its source code is available at [github.com/mongodb-js/compass](https://github.com/mongodb-js/compass). The official download is at [mongodb.com/products/compass](https://www.mongodb.com/products/compass).
+
+## Key capabilities
+
+| Capability | Description |
+|---|---|
+| **Document CRUD** | Insert, edit, clone, and delete documents using a visual editor with inline field controls. |
+| **Aggregation pipeline builder** | Compose multi-stage aggregation pipelines stage by stage, with a live result preview at each step. |
+| **Schema analysis** | Sample a collection and visualize field types, value distributions, and null rates across your documents. |
+| **Index management** | Create, drop, and inspect indexes. View query explain plans to understand execution behavior. |
+| **Import & export** | Import JSON or CSV files into any collection and export query results or full collections. |
+| **Embedded shell** | Run `mongosh` commands directly inside Compass using the integrated shell panel. |
+| **AI assistant** | Generate queries and aggregation pipelines from natural language using the built-in AI assistant. |
+| **Schema validation** | Define and enforce JSON Schema rules that validate documents on insert and update. |
+| **Data modeling** | Visualize entity relationships with the data modeling diagram workspace. |
+
+## Available distributions
+
+Compass ships in three distributions. Choose the one that matches your security and operational requirements.
+
+<Note>
+All three distributions share the same version number and release cadence. The difference is only in which features and network behaviors are enabled.
+</Note>
+
+| Distribution | Package name | Description |
+|---|---|---|
+| **MongoDB Compass** | `mongodb-compass` | Full-featured build with all capabilities enabled. This is the standard edition for most users. |
+| **MongoDB Compass Readonly** | `mongodb-compass-readonly` | All read operations are available; write operations (insert, update, delete, drop) are disabled. Suitable for teams that need to browse production data without the risk of modifying it. |
+| **MongoDB Compass Isolated Edition** | `mongodb-compass-isolated` | Does not make any network connections other than to the MongoDB server you connect to. No external telemetry, no network calls to Atlas APIs or update servers. Use in air-gapped or high-security environments. |
+
+## Where to go next
+
+<CardGroup cols={2}>
+  <Card title="Install Compass" icon="download" href="/installation">
+    Download the right distribution for your operating system and get Compass running in minutes.
+  </Card>
+  <Card title="Connect to MongoDB" icon="plug" href="/connect">
+    Connect to a local instance, Atlas cluster, replica set, or any MongoDB deployment using a connection string or visual form.
+  </Card>
+  <Card title="Work with documents" icon="file-lines" href="/documents/crud">
+    Insert, edit, filter, and delete documents using the visual document editor.
+  </Card>
+  <Card title="Build aggregation pipelines" icon="sitemap" href="/aggregations/pipeline-builder">
+    Construct multi-stage aggregation pipelines visually with live result previews at each stage.
+  </Card>
+</CardGroup>
